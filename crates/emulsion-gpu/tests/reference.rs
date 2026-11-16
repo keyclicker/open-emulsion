@@ -18,7 +18,7 @@ use std::sync::OnceLock;
 use emulsion_core::colorimetry::RgbSpace;
 use emulsion_core::image::{Pixel, blur_radius};
 use emulsion_core::{Image, Library, Plan, Recipe, chart, noise, render};
-use emulsion_gpu::Renderer;
+use emulsion_gpu::blocking::Renderer;
 
 // ---------------------------------------------------------------------
 // Tolerances

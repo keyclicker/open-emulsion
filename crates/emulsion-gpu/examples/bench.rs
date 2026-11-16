@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use emulsion_core::colorimetry::RgbSpace;
 use emulsion_core::{Image, Library, Plan, Recipe, chart, render};
-use emulsion_gpu::Renderer;
+use emulsion_gpu::blocking::Renderer;
 
 /// Width of the benchmark image when none is given.
 const WIDTH: usize = 6000;

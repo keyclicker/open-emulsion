@@ -1,11 +1,10 @@
 //! One image on its way through the pipeline: its textures, and the
 //! plumbing every stage uses to run a pass on them.
 
-use std::sync::mpsc;
-
 use bytemuck::Pod;
 use emulsion_core::Image;
 use emulsion_core::image::Pixel;
+use futures_channel::oneshot;
 use rayon::prelude::*;
 use wgpu::util::DeviceExt;
 
@@ -271,13 +270,29 @@ impl<'a> Session<'a> {
         whole.clamp(WORKGROUP as u64, u32::MAX as u64) as u32
     }
 
-    /// Block until the GPU has done everything submitted so far.
-    pub fn wait(&self) -> Result<(), Error> {
+    /// Wait until the GPU has done everything submitted so far.
+    pub async fn wait(&self) -> Result<(), Error> {
+        let (done, finished) = oneshot::channel();
+        self.queue.on_submitted_work_done(move || {
+            // The receiver outlives the wait below
+            let _ = done.send(());
+        });
+
+        self.settle(finished).await
+    }
+
+    /// The value a device callback sends, once the device has run it.
+    ///
+    /// A native device runs its callbacks inside `poll`, which blocks
+    /// until the work they wait for is done: the value is there when
+    /// `poll` returns. A browser runs them by itself, between tasks:
+    /// there `poll` does nothing and the value is awaited.
+    async fn settle<T>(&self, value: oneshot::Receiver<T>) -> Result<T, Error> {
         self.device
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|error| Error::Gpu(error.to_string()))?;
 
-        Ok(())
+        value.await.map_err(|error| Error::Gpu(error.to_string()))
     }
 
     // -----------------------------------------------------------------
@@ -327,7 +342,7 @@ impl<'a> Session<'a> {
     }
 
     /// Copy `image` back from the GPU.
-    pub fn download(&self, image: &GpuImage) -> Result<Image, Error> {
+    pub async fn download(&self, image: &GpuImage) -> Result<Image, Error> {
         let (width, height) = image.size();
 
         // Rows in a buffer are padded to the copy alignment
@@ -374,7 +389,7 @@ impl<'a> Session<'a> {
             );
             self.queue.submit([encoder.finish()]);
 
-            let bytes = self.map(&staging, row_bytes * rows as u64)?;
+            let bytes = self.map(&staging, row_bytes * rows as u64).await?;
             for row in bytes.chunks_exact(row_bytes as usize) {
                 let texels = &row[..(width as u64 * TEXEL_BYTES) as usize];
 
@@ -400,23 +415,21 @@ impl<'a> Session<'a> {
 
     /// Map the first `size` bytes of `staging` for reading, once the
     /// GPU has filled them.
-    fn map(
+    async fn map(
         &self,
         staging: &wgpu::Buffer,
         size: u64,
     ) -> Result<wgpu::BufferView, Error> {
         let slice = staging.slice(..size);
 
-        let (sender, receiver) = mpsc::channel();
+        let (done, mapped) = oneshot::channel();
         slice.map_async(wgpu::MapMode::Read, move |result| {
             // The receiver outlives the wait below
-            let _ = sender.send(result);
+            let _ = done.send(result);
         });
-        self.wait()?;
 
-        receiver
-            .recv()
-            .map_err(|error| Error::Gpu(error.to_string()))?
+        self.settle(mapped)
+            .await?
             .map_err(|error| Error::Gpu(error.to_string()))?;
 
         slice

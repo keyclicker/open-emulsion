@@ -10,7 +10,7 @@ use emulsion_core::colorimetry::RgbSpace;
 use emulsion_core::recipe::FORMATS;
 use emulsion_core::stock::Stock;
 use emulsion_core::{Image, Library, Plan, Recipe, render};
-use emulsion_gpu::Renderer;
+use emulsion_gpu::blocking::Renderer;
 
 /// Physically based film emulation.
 #[derive(Parser)]

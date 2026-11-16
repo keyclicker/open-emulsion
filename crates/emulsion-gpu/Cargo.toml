@@ -8,10 +8,15 @@ rust-version.workspace = true
 [dependencies]
 emulsion-core.workspace = true
 bytemuck.workspace = true
-pollster.workspace = true
+futures-channel.workspace = true
 rayon.workspace = true
 thiserror.workspace = true
+web-time.workspace = true
 wgpu.workspace = true
+
+# Blocking on a future: what a browser cannot do
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+pollster.workspace = true
 
 [lints]
 workspace = true

@@ -7,6 +7,10 @@
 //! stage. What differs is the last bits: a GPU fuses multiply-adds,
 //! divides through reciprocals and has its own `exp`, `log` and `cos`.
 //!
+//! [`Renderer`] is async, because a browser's GPU answers only between
+//! tasks and nothing there may block. Programs that may block use
+//! [`blocking::Renderer`]: the same renderer, each call waited for.
+//!
 //! Inside:
 //!
 //! - `stages.rs` is the pipeline, to read next to `render.rs`;
@@ -16,14 +20,20 @@
 //! - `session.rs` moves images to the GPU and back and runs passes
 //!   on them, a strip of rows per submission.
 
+#[cfg(not(target_family = "wasm"))]
+pub mod blocking;
 mod params;
 mod passes;
 mod session;
 mod stages;
 
-use std::time::{Duration, Instant};
+use std::future::Future;
+use std::time::Duration;
 
 use emulsion_core::{Image, Plan};
+// `std::time::Instant` where there is one, the browser's clock where
+// there is not
+use web_time::Instant;
 
 use crate::passes::Passes;
 use crate::session::{Budget, GpuImage, Session};
@@ -96,12 +106,13 @@ impl Renderer {
     /// before an integrated one before a software rasterizer.
     ///
     /// `WGPU_ADAPTER_NAME` picks an adapter by a part of its name;
-    /// wgpu's other variables (`WGPU_BACKEND`, ...) apply too.
-    pub fn new() -> Result<Self, Error> {
+    /// wgpu's other variables (`WGPU_BACKEND`, ...) apply too. A
+    /// browser has one adapter to offer, and no environment.
+    pub async fn new() -> Result<Self, Error> {
         let instance = wgpu::Instance::new(
             wgpu::InstanceDescriptor::new_without_display_handle_from_env(),
         );
-        let adapter = adapter(&instance)?;
+        let adapter = adapter(&instance).await?;
 
         // Every limit the adapter has: images as large as it can hold
         let request = adapter.request_device(&wgpu::DeviceDescriptor {
@@ -110,9 +121,10 @@ impl Renderer {
             memory_hints: wgpu::MemoryHints::MemoryUsage,
             ..Default::default()
         });
-        let (device, queue) = pollster::block_on(request)?;
+        let (device, queue) = request.await?;
 
-        let passes = guarded(&device, || Ok(Passes::new(&device)))?;
+        let passes =
+            guarded(&device, async { Ok(Passes::new(&device)) }).await?;
 
         Ok(Self {
             device,
@@ -133,33 +145,45 @@ impl Renderer {
     // -----------------------------------------------------------------
 
     /// Run the whole pipeline: scene-linear input → encoded output.
-    pub fn render(&self, plan: &Plan, input: &Image) -> Result<Image, Error> {
-        self.render_timed(plan, input).map(|(output, _)| output)
+    pub async fn render(
+        &self,
+        plan: &Plan,
+        input: &Image,
+    ) -> Result<Image, Error> {
+        let (output, _) = self.render_timed(plan, input).await?;
+
+        Ok(output)
     }
 
     /// [`Renderer::render`], and how long each step took.
     ///
     /// Intermediates stay on the GPU; only the output is read back.
-    pub fn render_timed(
+    pub async fn render_timed(
         &self,
         plan: &Plan,
         input: &Image,
     ) -> Result<(Image, Timings), Error> {
-        guarded(&self.device, || {
+        let work = async {
             let mut session = self.session(input)?;
-            let session = &mut session;
+            let mut clock = Stopwatch::start();
 
-            let (source, upload) = timed(session, |s| s.upload(input))?;
+            let source = session.upload(input);
+            let upload = clock.lap(&session).await?;
 
-            let (exposure, expose) =
-                timed(session, |s| s.expose(plan, source))?;
-            let (exposure, scatter) =
-                timed(session, |s| s.scatter(plan, exposure))?;
-            let (negative, develop) =
-                timed(session, |s| s.develop(plan, exposure))?;
-            let (output, print) = timed(session, |s| s.print(plan, negative))?;
+            let exposure = session.expose(plan, source);
+            let expose = clock.lap(&session).await?;
 
-            let (image, download) = timed(session, |s| s.download(&output))?;
+            let exposure = session.scatter(plan, exposure);
+            let scatter = clock.lap(&session).await?;
+
+            let negative = session.develop(plan, exposure);
+            let develop = clock.lap(&session).await?;
+
+            let output = session.print(plan, negative);
+            let print = clock.lap(&session).await?;
+
+            let image = session.download(&output).await?;
+            let download = clock.lap(&session).await?;
 
             let timings = Timings {
                 upload,
@@ -169,8 +193,10 @@ impl Renderer {
                 print,
                 download,
             };
-            Ok((image?, timings))
-        })
+            Ok((image, timings))
+        };
+
+        guarded(&self.device, work).await
     }
 
     // -----------------------------------------------------------------
@@ -178,47 +204,61 @@ impl Renderer {
     // -----------------------------------------------------------------
 
     /// Scene-linear RGB → exposure of the three records.
-    pub fn expose(&self, plan: &Plan, input: &Image) -> Result<Image, Error> {
+    pub async fn expose(
+        &self,
+        plan: &Plan,
+        input: &Image,
+    ) -> Result<Image, Error> {
         self.stage(input, |session, image| session.expose(plan, image))
+            .await
     }
 
     /// Light scatter in the emulsion, then halation off the base.
-    pub fn scatter(
+    pub async fn scatter(
         &self,
         plan: &Plan,
         exposure: &Image,
     ) -> Result<Image, Error> {
         self.stage(exposure, |session, image| session.scatter(plan, image))
+            .await
     }
 
     /// Exposure → dye amounts of the negative, grain included.
-    pub fn develop(
+    pub async fn develop(
         &self,
         plan: &Plan,
         exposure: &Image,
     ) -> Result<Image, Error> {
         self.stage(exposure, |session, image| session.develop(plan, image))
+            .await
     }
 
     /// Dye amounts of the negative → encoded output RGB.
-    pub fn print(&self, plan: &Plan, negative: &Image) -> Result<Image, Error> {
+    pub async fn print(
+        &self,
+        plan: &Plan,
+        negative: &Image,
+    ) -> Result<Image, Error> {
         self.stage(negative, |session, image| session.print(plan, image))
+            .await
     }
 
     /// Upload `input`, run one stage on it, read the result back.
-    fn stage(
+    async fn stage(
         &self,
         input: &Image,
         stage: impl FnOnce(&mut Session, GpuImage) -> GpuImage,
     ) -> Result<Image, Error> {
-        guarded(&self.device, || {
+        let work = async {
             let mut session = self.session(input)?;
 
             let source = session.upload(input);
             let output = stage(&mut session, source);
 
-            session.download(&output)
-        })
+            session.download(&output).await
+        };
+
+        guarded(&self.device, work).await
     }
 
     /// A session for an image the size of `input`, if the device can
@@ -244,7 +284,7 @@ impl Renderer {
 
 /// The adapter to render on: the one `WGPU_ADAPTER_NAME` names, else
 /// the first of the most capable kind.
-fn adapter(instance: &wgpu::Instance) -> Result<wgpu::Adapter, Error> {
+async fn adapter(instance: &wgpu::Instance) -> Result<wgpu::Adapter, Error> {
     let wanted = std::env::var("WGPU_ADAPTER_NAME")
         .ok()
         .map(|name| name.to_lowercase());
@@ -262,8 +302,8 @@ fn adapter(instance: &wgpu::Instance) -> Result<wgpu::Adapter, Error> {
         wgpu::DeviceType::Cpu => 4,
     };
 
-    let adapters = instance.enumerate_adapters(wgpu::Backends::all());
-    pollster::block_on(adapters)
+    let adapters = instance.enumerate_adapters(wgpu::Backends::all()).await;
+    adapters
         .into_iter()
         .filter(usable)
         .filter(named)
@@ -293,9 +333,9 @@ fn usable(adapter: &wgpu::Adapter) -> bool {
 
 /// Run `work` with the device's errors (out of memory, validation,
 /// internal) returned instead of panicking.
-fn guarded<T>(
+async fn guarded<T>(
     device: &wgpu::Device,
-    work: impl FnOnce() -> Result<T, Error>,
+    work: impl Future<Output = Result<T, Error>>,
 ) -> Result<T, Error> {
     // Running out of memory invalidates what follows: it is pushed
     // first, popped last, and reported over the errors it causes
@@ -306,11 +346,11 @@ fn guarded<T>(
     ];
     let scopes = filters.map(|filter| device.push_error_scope(filter));
 
-    let result = work();
+    let result = work.await;
 
     let mut caught = None;
     for scope in scopes.into_iter().rev() {
-        caught = pollster::block_on(scope.pop()).or(caught);
+        caught = scope.pop().await.or(caught);
     }
 
     match caught {
@@ -319,17 +359,31 @@ fn guarded<T>(
     }
 }
 
-/// Run `step` and wait for the GPU to finish what it submitted.
-fn timed<T>(
-    session: &mut Session,
-    step: impl FnOnce(&mut Session) -> T,
-) -> Result<(T, Duration), Error> {
-    let start = Instant::now();
+/// Times the steps of a render, GPU work included.
+struct Stopwatch {
+    /// When the step being timed began.
+    since: Instant,
+}
 
-    let value = step(session);
-    session.wait()?;
+impl Stopwatch {
+    /// A stopwatch running from now.
+    fn start() -> Self {
+        Self {
+            since: Instant::now(),
+        }
+    }
 
-    Ok((value, start.elapsed()))
+    /// Wait for the GPU to finish what `session` submitted: the time
+    /// since the previous lap.
+    async fn lap(&mut self, session: &Session<'_>) -> Result<Duration, Error> {
+        session.wait().await?;
+
+        let now = Instant::now();
+        let lap = now - self.since;
+        self.since = now;
+
+        Ok(lap)
+    }
 }
 
 #[cfg(test)]
@@ -343,7 +397,7 @@ mod tests {
     /// is the render done in one piece, bit for bit.
     #[test]
     fn strips_tile_the_image() {
-        let mut renderer = match Renderer::new() {
+        let mut renderer = match pollster::block_on(Renderer::new()) {
             Ok(renderer) => renderer,
             Err(error) => return println!("skipped: {error}"),
         };
@@ -367,14 +421,17 @@ mod tests {
         )
         .expect("the recipe resolves");
 
-        let whole = renderer.render(&plan, &input).expect("renders");
+        let render = |renderer: &Renderer| {
+            pollster::block_on(renderer.render(&plan, &input))
+        };
+        let whole = render(&renderer).expect("renders");
 
         // One row of workgroups per submission, two rows per transfer
         renderer.budget = Budget {
             submit_work: 1,
             transfer_bytes: 2 * 93 * 16,
         };
-        let strips = renderer.render(&plan, &input).expect("renders");
+        let strips = render(&renderer).expect("renders");
 
         assert!(plan.halation.is_some() && plan.grain.is_some());
         assert_eq!(whole, strips);

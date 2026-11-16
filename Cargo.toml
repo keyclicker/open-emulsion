@@ -15,6 +15,7 @@ emulsion-gpu = { path = "crates/emulsion-gpu" }
 anyhow = "1"
 bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
 clap = { version = "4", features = ["derive"] }
+futures-channel = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "exr"] }
 include_dir = "0.7"
 pollster = "0.4"
@@ -22,6 +23,7 @@ rayon = "1"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 toml = "1"
+web-time = "1"
 wgpu = "30"
 
 [workspace.lints.clippy]
