@@ -13,7 +13,7 @@ emulsion-core = { path = "crates/emulsion-core" }
 emulsion-gpu = { path = "crates/emulsion-gpu" }
 
 anyhow = "1"
-bytemuck = { version = "1", features = ["derive"] }
+bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
 clap = { version = "4", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "exr"] }
 include_dir = "0.7"

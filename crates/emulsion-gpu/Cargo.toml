@@ -9,5 +9,6 @@ rust-version.workspace = true
 emulsion-core.workspace = true
 bytemuck.workspace = true
 pollster.workspace = true
+rayon.workspace = true
 thiserror.workspace = true
 wgpu.workspace = true

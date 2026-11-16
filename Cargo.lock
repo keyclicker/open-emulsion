@@ -341,6 +341,7 @@ dependencies = [
  "bytemuck",
  "emulsion-core",
  "pollster",
+ "rayon",
  "thiserror",
  "wgpu",
 ]

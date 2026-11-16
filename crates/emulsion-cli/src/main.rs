@@ -4,12 +4,13 @@ mod io;
 
 use std::path::PathBuf;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use emulsion_core::colorimetry::RgbSpace;
 use emulsion_core::recipe::FORMATS;
 use emulsion_core::stock::Stock;
-use emulsion_core::{Library, Plan, Recipe, render};
+use emulsion_core::{Image, Library, Plan, Recipe, render};
+use emulsion_gpu::Renderer;
 
 /// Physically based film emulation.
 #[derive(Parser)]
@@ -184,10 +185,10 @@ fn run_render(library: &Library, args: &RenderArgs) -> Result<()> {
         input.height,
     )?;
 
-    if !args.cpu {
-        bail!("the GPU renderer is not wired up yet: pass --cpu");
-    }
-    let output = render::render(&plan, &input);
+    let output = match args.cpu {
+        true => render::render(&plan, &input),
+        false => render_gpu(&plan, &input)?,
+    };
 
     io::write(&args.output, &output)
         .with_context(|| format!("writing {}", args.output.display()))?;
@@ -197,6 +198,22 @@ fn run_render(library: &Library, args: &RenderArgs) -> Result<()> {
         recipe.name, input.width, input.height, plan.pixel_um
     );
     Ok(())
+}
+
+/// Render on the GPU, or on the CPU reference if this machine has no
+/// adapter that can.
+fn render_gpu(plan: &Plan, input: &Image) -> Result<Image> {
+    let renderer = match Renderer::new() {
+        Ok(renderer) => renderer,
+        Err(error) => {
+            eprintln!("warning: {error}; rendering on the CPU");
+            return Ok(render::render(plan, input));
+        }
+    };
+
+    renderer
+        .render(plan, input)
+        .context("rendering on the GPU (--cpu does without it)")
 }
 
 /// The recipe a render runs: preset or file, then flags on top.
