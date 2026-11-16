@@ -92,6 +92,7 @@ exposure = "daylight 5500 K, 1/100 s"
 axis = "lux_seconds"          # lux_seconds | relative
 gray_log_exposure = -1.6      # only if the datasheet marks the
                               # 18 % gray normal exposure point
+log_h_ref = -1.44             # Kodak's "Log H Ref", as printed
 figure = "p. 4, Characteristic Curves"
 digitized = "vector"
 
