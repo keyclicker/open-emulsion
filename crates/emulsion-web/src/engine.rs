@@ -1,0 +1,369 @@
+//! The engine behind the page: one scene, rendered through one recipe
+//! after another.
+//!
+//! Nothing of the pipeline lives here. A [`Planner`] resolves the
+//! recipe, and the plan is executed by `emulsion-gpu` where there is a
+//! GPU, by the CPU reference where there is none.
+
+use std::time::Duration;
+
+use emulsion_core::colorimetry::RgbSpace;
+use emulsion_core::{Image, Library, Plan, Planner, Recipe, chart, render};
+use emulsion_gpu::Renderer;
+// `std::time::Instant` where there is one, the browser's clock where
+// there is not
+use web_time::Instant;
+
+use crate::{Error, codec};
+
+/// Colour space of everything shown: the page's canvas is sRGB.
+const OUTPUT: &str = "srgb";
+
+/// Colour space the test chart is drawn in.
+const CHART: &str = "linear-srgb";
+
+/// What executes plans.
+enum Backend {
+    /// The wgpu pipeline: WebGPU in a browser.
+    Gpu(Renderer),
+    /// The CPU reference, on one thread.
+    Cpu {
+        /// Why not the GPU.
+        reason: String,
+    },
+}
+
+/// The image being developed.
+struct Scene {
+    /// Scene-linear, at full size.
+    image: Image,
+    /// Colour space of `image`.
+    space: RgbSpace,
+    /// That space as it was spelled, e.g. `linear-srgb`.
+    spelling: String,
+    /// The last reduced copy asked for, and its block size.
+    reduced: Option<(usize, Image)>,
+}
+
+/// A finished render and what it took.
+pub struct Render {
+    /// Encoded output.
+    pub image: Image,
+    /// µm of film per pixel.
+    pub pixel_um: f64,
+    /// Time to resolve the recipe.
+    pub planning: Duration,
+    /// Time of each step of the render, in order.
+    pub steps: Vec<(&'static str, Duration)>,
+}
+
+/// One scene and the means to render it.
+pub struct Engine {
+    planner: Planner,
+    backend: Backend,
+    output: RgbSpace,
+    scene: Option<Scene>,
+}
+
+impl Engine {
+    /// An engine over the built-in data, rendering on the GPU if
+    /// there is a usable one and `force_cpu` does not forbid it.
+    pub async fn new(force_cpu: bool) -> Result<Self, Error> {
+        let backend = match force_cpu {
+            true => Backend::Cpu {
+                reason: "asked for".into(),
+            },
+            false => match Renderer::new().await {
+                Ok(renderer) => Backend::Gpu(renderer),
+                Err(error) => Backend::Cpu {
+                    reason: error.to_string(),
+                },
+            },
+        };
+
+        Ok(Self {
+            planner: Planner::new(&Library::Embedded)?,
+            backend,
+            output: RgbSpace::parse(OUTPUT)?,
+            scene: None,
+        })
+    }
+
+    /// The library recipes are resolved in.
+    pub fn library(&self) -> &Library {
+        self.planner.library()
+    }
+
+    /// `"gpu"` or `"cpu"`: what renders.
+    pub fn backend(&self) -> &'static str {
+        match self.backend {
+            Backend::Gpu(_) => "gpu",
+            Backend::Cpu { .. } => "cpu",
+        }
+    }
+
+    /// The GPU adapter in use, or why there is none.
+    pub fn adapter(&self) -> String {
+        match &self.backend {
+            Backend::Gpu(renderer) => renderer.adapter(),
+            Backend::Cpu { reason } => reason.clone(),
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // The scene
+    // -----------------------------------------------------------------
+
+    /// Make the engine's own test chart the scene, `width` pixels
+    /// wide. Its size in pixels.
+    pub fn show_chart(
+        &mut self,
+        width: usize,
+    ) -> Result<(usize, usize), Error> {
+        let space = RgbSpace::parse(CHART)?;
+        let image = chart::chart(self.library(), &space, width)?;
+
+        Ok(self.show(image, space, CHART))
+    }
+
+    /// Make an image file the scene. Its size in pixels.
+    ///
+    /// `space` names the colour space the file is in; `None` leaves
+    /// it to [`codec::default_space`].
+    pub fn show_file(
+        &mut self,
+        bytes: &[u8],
+        space: Option<&str>,
+    ) -> Result<(usize, usize), Error> {
+        let spelling = space.unwrap_or_else(|| codec::default_space(bytes));
+        let space = RgbSpace::parse(spelling)?;
+        let image = codec::decode(bytes, &space)?;
+
+        Ok(self.show(image, space, spelling))
+    }
+
+    /// Replace the scene. Its size in pixels.
+    fn show(
+        &mut self,
+        image: Image,
+        space: RgbSpace,
+        spelling: &str,
+    ) -> (usize, usize) {
+        let size = (image.width, image.height);
+        self.scene = Some(Scene {
+            image,
+            space,
+            spelling: spelling.to_owned(),
+            reduced: None,
+        });
+
+        size
+    }
+
+    /// The colour space the scene is in, as it was spelled.
+    pub fn space(&self) -> Option<&str> {
+        self.scene.as_ref().map(|scene| scene.spelling.as_str())
+    }
+
+    // -----------------------------------------------------------------
+    // Rendering
+    // -----------------------------------------------------------------
+
+    /// The scene as a display would show it with no film in between:
+    /// encoded and clipped. `long_side` as in [`Engine::render`].
+    pub fn before(&mut self, long_side: usize) -> Result<Image, Error> {
+        let scene = self.scene.as_mut().ok_or(Error::NoScene)?;
+        let encoding = self.output.encoding;
+
+        Ok(scene
+            .sized(long_side)
+            .map(|rgb| rgb.map(|v| encoding.encode(v.max(0.0) as f64) as f32)))
+    }
+
+    /// Develop the scene through `recipe`.
+    ///
+    /// `long_side` bounds the longer side of the result, in pixels; 0
+    /// is the scene's full size. A smaller render is the same frame of
+    /// film sampled coarser: its plan is resolved for its own pixels.
+    pub async fn render(
+        &mut self,
+        recipe: &Recipe,
+        long_side: usize,
+    ) -> Result<Render, Error> {
+        let scene = self.scene.as_mut().ok_or(Error::NoScene)?;
+        let space = scene.space.clone();
+        let input = scene.sized(long_side);
+
+        let start = Instant::now();
+        let plan = self.planner.plan(
+            recipe,
+            &space,
+            &self.output,
+            input.width,
+            input.height,
+        )?;
+        let planning = start.elapsed();
+
+        let (image, steps) = match &self.backend {
+            Backend::Gpu(renderer) => on_gpu(renderer, &plan, input).await?,
+            Backend::Cpu { .. } => on_cpu(&plan, input),
+        };
+
+        Ok(Render {
+            image,
+            pixel_um: plan.pixel_um,
+            planning,
+            steps,
+        })
+    }
+}
+
+impl Scene {
+    /// The image with its longer side at most `long_side` pixels (0:
+    /// as it is), by averaging whole blocks of pixels.
+    fn sized(&mut self, long_side: usize) -> &Image {
+        let longer = self.image.width.max(self.image.height);
+        let factor = match long_side {
+            0 => 1,
+            bound => longer.div_ceil(bound),
+        };
+        if factor <= 1 {
+            return &self.image;
+        }
+
+        // Sliders ask for the same size over and over
+        if self
+            .reduced
+            .as_ref()
+            .is_none_or(|(kept, _)| *kept != factor)
+        {
+            self.reduced = Some((factor, self.image.downsample(factor)));
+        }
+
+        let (_, reduced) = self.reduced.as_ref().expect("just made");
+        reduced
+    }
+}
+
+/// Execute `plan` on the GPU: the output and the time of each step.
+async fn on_gpu(
+    renderer: &Renderer,
+    plan: &Plan,
+    input: &Image,
+) -> Result<(Image, Vec<(&'static str, Duration)>), Error> {
+    let (image, timings) = renderer.render_timed(plan, input).await?;
+
+    let steps = vec![
+        ("upload", timings.upload),
+        ("expose", timings.expose),
+        ("scatter", timings.scatter),
+        ("develop", timings.develop),
+        ("print", timings.print),
+        ("download", timings.download),
+    ];
+    Ok((image, steps))
+}
+
+/// Execute `plan` on the CPU reference: the output and the time of
+/// each stage.
+fn on_cpu(
+    plan: &Plan,
+    input: &Image,
+) -> (Image, Vec<(&'static str, Duration)>) {
+    let mut steps = Vec::new();
+    let mut since = Instant::now();
+    let mut lap = |step| {
+        let now = Instant::now();
+        steps.push((step, now - since));
+        since = now;
+    };
+
+    let exposure = render::expose(plan, input);
+    lap("expose");
+    let exposure = render::scatter(plan, &exposure);
+    lap("scatter");
+    let negative = render::develop(plan, &exposure);
+    lap("develop");
+    let image = render::print(plan, &negative);
+    lap("print");
+
+    (image, steps)
+}
+
+#[cfg(test)]
+mod tests {
+    use pollster::block_on;
+
+    use super::*;
+
+    /// The default look, for a chart `width` pixels wide.
+    fn develop(engine: &mut Engine, width: usize, long_side: usize) -> Render {
+        let recipe =
+            Recipe::preset(engine.library(), "vision3_500t_2383").unwrap();
+        engine.show_chart(width).unwrap();
+
+        block_on(engine.render(&recipe, long_side)).unwrap()
+    }
+
+    /// The largest difference between two images of one size.
+    fn distance(a: &Image, b: &Image) -> f32 {
+        assert_eq!((a.width, a.height), (b.width, b.height));
+        let pairs = a.pixels.iter().flatten().zip(b.pixels.iter().flatten());
+
+        pairs.map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
+    }
+
+    /// The engine adds nothing to the pipeline: on the CPU its render
+    /// is `render::render` of `Plan::new`, bit for bit; on a GPU, if
+    /// there is one, the same to the GPU's tolerance.
+    #[test]
+    fn renders_what_the_reference_renders() {
+        let library = Library::Embedded;
+        let recipe = Recipe::preset(&library, "vision3_500t_2383").unwrap();
+        let linear = RgbSpace::parse("linear-srgb").unwrap();
+        let srgb = RgbSpace::parse(OUTPUT).unwrap();
+
+        let input = chart::chart(&library, &linear, 96).unwrap();
+        let plan =
+            Plan::new(&library, &recipe, &linear, &srgb, 96, 64).unwrap();
+        let reference = render::render(&plan, &input);
+
+        let mut cpu = block_on(Engine::new(true)).unwrap();
+        assert_eq!(cpu.backend(), "cpu");
+        assert_eq!(develop(&mut cpu, 96, 0).image, reference);
+
+        let mut gpu = block_on(Engine::new(false)).unwrap();
+        if gpu.backend() == "gpu" {
+            assert!(
+                distance(&develop(&mut gpu, 96, 0).image, &reference) < 1e-3
+            );
+        }
+    }
+
+    /// A bounded render is the scene averaged in whole blocks, on a
+    /// film whose pixels are as many times larger.
+    #[test]
+    fn reduced_renders_sample_the_same_film_coarser() {
+        let mut engine = block_on(Engine::new(true)).unwrap();
+
+        let full = develop(&mut engine, 384, 0);
+        let reduced = develop(&mut engine, 384, 100);
+
+        assert_eq!((full.image.width, full.image.height), (384, 256));
+        assert_eq!((reduced.image.width, reduced.image.height), (96, 64));
+        assert_eq!(reduced.pixel_um, 4.0 * full.pixel_um);
+    }
+
+    /// Before any image, a render is an error and not a panic.
+    #[test]
+    fn nothing_to_develop_is_an_error() {
+        let mut engine = block_on(Engine::new(true)).unwrap();
+        let recipe = Recipe::new("kodak_portra_400", "kodak_vision_2383");
+
+        assert!(matches!(
+            block_on(engine.render(&recipe, 0)),
+            Err(Error::NoScene)
+        ));
+        assert!(matches!(engine.before(0), Err(Error::NoScene)));
+    }
+}

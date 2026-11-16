@@ -287,6 +287,12 @@ const SPACES: &[(&str, [[f64; 2]; 3], [f64; 2], Encoding)] = &[
 ];
 
 impl RgbSpace {
+    /// Preset spellings of the spaces [`RgbSpace::parse`] knows,
+    /// without their `linear-` forms.
+    pub fn names() -> impl Iterator<Item = &'static str> {
+        SPACES.iter().map(|space| space.0)
+    }
+
     /// Look a space up by its preset spelling.
     ///
     /// `"srgb"`, `"rec709"`, `"display-p3"`, `"dci-p3"`, `"rec2020"`,

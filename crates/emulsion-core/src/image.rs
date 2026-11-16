@@ -83,6 +83,17 @@ impl Image {
         }
     }
 
+    /// Every channel of every pixel as an integer code value of
+    /// `levels` steps: clamped to 0..1, scaled and rounded. What an
+    /// 8-bit (`255.0`) or 16-bit (`65535.0`) file holds of an encoded
+    /// image.
+    pub fn quantized(&self, levels: f32) -> impl Iterator<Item = f32> + '_ {
+        self.pixels
+            .iter()
+            .flatten()
+            .map(move |&v| (v.clamp(0.0, 1.0) * levels).round())
+    }
+
     // -----------------------------------------------------------------
     // Gaussian blur
     // -----------------------------------------------------------------

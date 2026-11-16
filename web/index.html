@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>open-emulsion</title>
+
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="main.js"></script>
+</head>
+
+<body>
+  <!-- ============================================================= -->
+  <!-- Masthead: what this is, and what the engine is doing          -->
+  <!-- ============================================================= -->
+
+  <header class="masthead">
+    <h1 class="wordmark"><b>open<span>-</span>emulsion</b></h1>
+    <p class="tagline">
+      Film emulation computed from the manufacturers' own measurements
+    </p>
+
+    <dl class="readout">
+      <div title="What executes the pipeline in this browser">
+        <dt>Backend</dt>
+        <dd id="backend">starting</dd>
+      </div>
+      <div title="Resolving the recipe, then rendering the preview">
+        <dt>Render</dt>
+        <dd id="timing">&ndash;</dd>
+      </div>
+      <div title="How much film one pixel of the picture covers">
+        <dt>Film scale</dt>
+        <dd id="scale">&ndash;</dd>
+      </div>
+    </dl>
+  </header>
+
+  <main class="bench">
+    <!-- =========================================================== -->
+    <!-- Looks: the presets, and the recipe as text                  -->
+    <!-- =========================================================== -->
+
+    <aside class="panel looks">
+      <h2>Looks</h2>
+      <ol class="look-list" id="looks"></ol>
+
+      <section class="recipe">
+        <h2>
+          Recipe
+          <span class="actions">
+            <button type="button" id="copy-recipe">Copy</button>
+            <button type="button" id="save-recipe">Save .toml</button>
+          </span>
+        </h2>
+        <pre id="recipe"></pre>
+        <p class="hint">
+          <code>emulsion render in.exr -o out.png --recipe look.toml</code>
+        </p>
+      </section>
+    </aside>
+
+    <!-- =========================================================== -->
+    <!-- Stage: the picture, between two edges of film               -->
+    <!-- =========================================================== -->
+
+    <section class="stage" id="stage">
+      <div class="edge" id="edge-top"></div>
+
+      <div class="viewport" id="viewport">
+        <div class="picture" id="picture" hidden>
+          <canvas id="after"></canvas>
+          <canvas id="before"></canvas>
+          <div class="divider" id="divider"></div>
+          <span class="tag tag-before">scene</span>
+          <span class="tag tag-after">film</span>
+        </div>
+
+        <p class="veil" id="veil">Mixing the chemistry&hellip;</p>
+        <p class="drop-hint">Drop an image to develop it</p>
+      </div>
+
+      <div class="edge" id="edge-bottom"></div>
+
+      <p class="error" id="error" hidden></p>
+
+      <div class="toolbar">
+        <button type="button" id="open"
+                title="An image (PNG, JPEG, TIFF, OpenEXR) or a recipe .toml">
+          Open&hellip;
+        </button>
+        <input type="file" id="file" hidden
+               accept="image/png,image/jpeg,image/tiff,.tif,.tiff,.exr">
+        <button type="button" id="sample">Test chart</button>
+
+        <select id="space" title="Colour space of the image file"></select>
+        <select id="side"
+                title="Preview size: its longer side, in pixels"></select>
+
+        <button type="button" id="zoom"
+                title="Fit the window, or one pixel per screen pixel (Z)">
+          1:1
+        </button>
+        <button type="button" id="compare"
+                title="Split the picture: scene left, film right (C)">
+          Compare
+        </button>
+        <button type="button" id="download" class="primary"
+                title="Render at the image's full size, 16-bit PNG">
+          Download PNG
+        </button>
+      </div>
+
+      <p class="note">
+        <strong>Feed it scene-linear images:</strong> linear EXR or TIFF
+        from a raw developer with no tone curve. Film is the tone curve.
+        A JPEG already has a camera's curve baked in; it works, with
+        contrast stacked on contrast. Previews are the same frame of
+        film sampled coarser, so grain and halos keep their size on the
+        film.
+      </p>
+    </section>
+
+    <!-- =========================================================== -->
+    <!-- Controls: the recipe, field by field (built by controls.js) -->
+    <!-- =========================================================== -->
+
+    <aside class="panel controls">
+      <form id="controls" autocomplete="off"></form>
+
+      <p class="explain" id="explain">
+        Hover a control to read what it does. Double-click its name to
+        put it back to its default.
+      </p>
+    </aside>
+  </main>
+</body>
+</html>

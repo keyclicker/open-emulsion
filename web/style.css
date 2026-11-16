@@ -1,0 +1,803 @@
+/* open-emulsion in the browser: a darkroom bench.
+ *
+ * Looks on the left, the picture between two edges of film, the
+ * recipe's controls on the right. The surround of the picture is a
+ * neutral dark gray, so that it does not tint what the eye sees; the
+ * amber of the accents is a colour negative's mask. */
+
+:root {
+  --ink: #0f0e0d;
+  --panel: #181614;
+  --raised: #221f1c;
+  --line: #322d28;
+  --text: #ebe5db;
+  --dim: #a59b8e;
+  --faint: #70685e;
+
+  --amber: #f0883e;
+  --amber-soft: #f4b582;
+  --cyan: #5cc8cf;
+  --green: #72cf8e;
+  --red: #ffb4a8;
+
+  /* Around the picture: no hue at all */
+  --surround: #111;
+  --film-base: #060606;
+
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas,
+    monospace;
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+
+  background: var(--ink);
+  color: var(--text);
+  font: 13px/1.45 var(--sans);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Buttons, menus, text boxes                                         */
+/* ------------------------------------------------------------------ */
+
+button,
+select,
+input[type="text"],
+input[type="number"] {
+  min-width: 0;
+  padding: 4px 9px;
+
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: inherit;
+}
+
+button,
+select {
+  cursor: pointer;
+}
+
+button:hover,
+select:hover,
+input:hover {
+  border-color: var(--faint);
+}
+
+:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+button.on {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+button.primary {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: #1d0f05;
+  font-weight: 600;
+}
+
+button.primary:hover {
+  background: var(--amber-soft);
+}
+
+input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--amber);
+}
+
+/* ------------------------------------------------------------------ */
+/* Masthead                                                           */
+/* ------------------------------------------------------------------ */
+
+.masthead {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 9px 18px;
+
+  border-bottom: 1px solid var(--line);
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+
+  font: 600 18px var(--mono);
+  letter-spacing: 0.01em;
+}
+
+/* A clip of orange-masked negative */
+.wordmark::before {
+  content: "";
+  width: 22px;
+  height: 16px;
+
+  background: linear-gradient(135deg, var(--amber), #a8481a);
+  border: 3px solid var(--film-base);
+  border-radius: 3px;
+  outline: 1px solid var(--line);
+}
+
+.wordmark b {
+  font-weight: inherit;
+}
+
+.wordmark span {
+  color: var(--amber);
+}
+
+.tagline {
+  margin: 0;
+  color: var(--dim);
+}
+
+.readout {
+  display: flex;
+  gap: 26px;
+  margin: 0 0 0 auto;
+}
+
+.readout dt {
+  color: var(--faint);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.readout dd {
+  margin: 0;
+  font: 12px var(--mono);
+  white-space: nowrap;
+}
+
+/* A lamp: green on the GPU, amber on the CPU */
+#backend::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+
+  background: var(--faint);
+  border-radius: 50%;
+}
+
+#backend[data-backend="gpu"]::before {
+  background: var(--green);
+}
+
+#backend[data-backend="cpu"]::before {
+  background: var(--amber);
+}
+
+/* ------------------------------------------------------------------ */
+/* The bench: three columns                                           */
+/* ------------------------------------------------------------------ */
+
+.bench {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr) 328px;
+  min-height: 0;
+}
+
+/* One column that keeps its width, whatever is written in it */
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+
+  background: var(--panel);
+}
+
+.panel h2,
+.controls legend {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0;
+
+  color: var(--amber);
+  font: 600 11px var(--mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------------ */
+/* Looks and the recipe                                               */
+/* ------------------------------------------------------------------ */
+
+.looks {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border-right: 1px solid var(--line);
+}
+
+.looks h2 {
+  padding: 13px 14px 7px;
+}
+
+.look-list {
+  margin: 0;
+  padding: 0 6px 8px;
+  overflow-y: auto;
+
+  list-style: none;
+}
+
+.look-list button {
+  display: block;
+  width: 100%;
+  padding: 6px 9px;
+
+  background: none;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0 5px 5px 0;
+  text-align: left;
+}
+
+.look-list button:hover {
+  background: var(--raised);
+}
+
+.look-list strong {
+  display: block;
+  font-weight: 600;
+}
+
+/* One line of what the look is; all of it once chosen */
+.look-list span {
+  display: block;
+  overflow: hidden;
+
+  color: var(--dim);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.look-list button.on {
+  background: var(--raised);
+  border-left-color: var(--amber);
+  color: var(--text);
+}
+
+.look-list button.on span {
+  white-space: normal;
+}
+
+.recipe {
+  border-top: 1px solid var(--line);
+}
+
+.recipe h2 {
+  padding: 10px 14px 6px;
+}
+
+.recipe .actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.recipe .actions button {
+  padding: 2px 8px;
+
+  font: 11px var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.recipe pre {
+  height: 232px;
+  margin: 0;
+  padding: 2px 14px 8px;
+  overflow: auto;
+
+  color: var(--amber-soft);
+  font: 11px/1.5 var(--mono);
+}
+
+.hint {
+  margin: 0;
+  padding: 7px 14px 9px;
+
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font-size: 10.5px;
+}
+
+code {
+  font-family: var(--mono);
+}
+
+/* ------------------------------------------------------------------ */
+/* The stage                                                          */
+/* ------------------------------------------------------------------ */
+
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-auto-rows: auto;
+  min-width: 0;
+  min-height: 0;
+
+  background: var(--surround);
+}
+
+/* An edge of the film: perforations, and what is printed along them */
+.edge {
+  position: relative;
+  height: 36px;
+  padding: 19px 16px 0;
+  overflow: hidden;
+
+  background: url("perforation.svg") repeat-x, var(--film-base);
+  color: var(--amber);
+  font: 600 10px/14px var(--mono);
+  letter-spacing: 0.2em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The lower edge is the upper one, turned over */
+#edge-bottom {
+  padding: 3px 16px 0;
+  background-position: 0 16px, 0 0;
+}
+
+/* Developing: a safelight sweeps along the film */
+#edge-top::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+
+  background: linear-gradient(90deg, transparent, var(--amber), transparent)
+    no-repeat 0 0 / 35% 100%;
+  opacity: 0;
+}
+
+.developing #edge-top::after,
+.busy #edge-top::after {
+  animation: sweep 0.9s linear infinite;
+  opacity: 1;
+}
+
+@keyframes sweep {
+  from {
+    background-position: -60% 0;
+  }
+
+  to {
+    background-position: 160% 0;
+  }
+}
+
+.viewport {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.viewport.actual {
+  overflow: auto;
+}
+
+/* ------------------------------------------------------------------ */
+/* The picture                                                        */
+/* ------------------------------------------------------------------ */
+
+/* Centred while it fits, scrollable from its corner when it does not */
+.picture {
+  --split: 50%;
+
+  position: relative;
+  flex: none;
+  margin: auto;
+
+  box-shadow: 0 0 0 1px #000, 0 8px 40px #000a;
+}
+
+.picture canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The scene shows left of the divider, and only when comparing */
+#before,
+.divider,
+.tag {
+  display: none;
+}
+
+.comparing #before,
+.comparing .divider,
+.comparing .tag {
+  display: block;
+}
+
+#before {
+  clip-path: inset(0 calc(100% - var(--split)) 0 0);
+}
+
+.divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  width: 2px;
+  margin-left: -1px;
+
+  background: var(--text);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+/* Wider than it looks, to be easy to grab */
+.divider::before {
+  content: "";
+  position: absolute;
+  inset: 0 -14px;
+}
+
+.divider::after {
+  content: "◂▸";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 3px 5px;
+  transform: translate(-50%, -50%);
+
+  background: var(--text);
+  border-radius: 999px;
+  color: var(--ink);
+  font: 11px/1 var(--mono);
+  letter-spacing: 2px;
+}
+
+.tag {
+  position: absolute;
+  top: 9px;
+  padding: 2px 8px;
+
+  background: #000b;
+  border-radius: 3px;
+  font: 600 10px var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.tag-before {
+  left: 9px;
+  color: var(--cyan);
+}
+
+.tag-after {
+  right: 9px;
+  color: var(--amber);
+}
+
+/* ------------------------------------------------------------------ */
+/* What is going on                                                   */
+/* ------------------------------------------------------------------ */
+
+/* A word on what the engine is busy with, over the picture */
+.veil {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  margin: 0;
+  padding: 7px 16px;
+  transform: translateX(-50%);
+
+  background: #151311ee;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--amber-soft);
+  font: 12px var(--mono);
+  white-space: nowrap;
+}
+
+/* Nothing to look at yet: say it in the middle */
+.picture[hidden] ~ .veil {
+  bottom: 50%;
+}
+
+.veil.failed {
+  max-width: 80%;
+  border-color: #6b2a22;
+  border-radius: 8px;
+  color: var(--red);
+  white-space: normal;
+}
+
+.drop-hint {
+  position: absolute;
+  inset: 12px;
+  display: none;
+  place-items: center;
+  margin: 0;
+
+  background: #0f0e0de0;
+  border: 2px dashed var(--amber);
+  border-radius: 10px;
+  color: var(--amber-soft);
+  font-size: 18px;
+  pointer-events: none;
+}
+
+.dropping .drop-hint {
+  display: grid;
+}
+
+.error {
+  margin: 0;
+  padding: 8px 16px;
+
+  background: #36130f;
+  border-top: 1px solid #6b2a22;
+  color: var(--red);
+  font: 12px var(--mono);
+}
+
+/* ------------------------------------------------------------------ */
+/* Toolbar and the note under it                                      */
+/* ------------------------------------------------------------------ */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+#space {
+  width: 116px;
+}
+
+/* The view's switches and the download keep to the right */
+#zoom {
+  margin-left: auto;
+}
+
+.toolbar select:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.note {
+  margin: 0;
+  padding: 0 14px 11px;
+
+  background: var(--panel);
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.note strong {
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------------ */
+/* The recipe's controls                                              */
+/* ------------------------------------------------------------------ */
+
+.controls {
+  grid-template-rows: minmax(0, 1fr) auto;
+  border-left: 1px solid var(--line);
+}
+
+.controls form {
+  padding: 0 14px 10px;
+  overflow-y: auto;
+}
+
+.controls fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+
+  border: 0;
+}
+
+.controls legend {
+  width: 100%;
+  margin-bottom: 5px;
+  padding: 13px 0 5px;
+
+  border-bottom: 1px solid var(--line);
+}
+
+.controls legend small {
+  color: var(--faint);
+  font: 11px var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* A field: its name, its control, its value in words */
+.field {
+  display: grid;
+  grid-template-columns: 98px minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 9px;
+  min-height: 27px;
+}
+
+.field .name {
+  color: var(--dim);
+  cursor: default;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.field output {
+  font: 11.5px var(--mono);
+  text-align: right;
+}
+
+/* Only sliders need their value spelled out */
+.field:not(.range) output {
+  display: none;
+}
+
+.field:not(.range) > :nth-child(2) {
+  grid-column: 2 / 4;
+}
+
+.field select,
+.field .text,
+.field .text input {
+  width: 100%;
+}
+
+.field select,
+.field input[type="text"],
+.field input[type="number"] {
+  padding: 2px 7px;
+}
+
+/* Not as the data says any more */
+.field.changed .name {
+  color: var(--text);
+}
+
+.field.changed .name::after {
+  content: " •";
+  color: var(--amber);
+}
+
+/* Nothing reads this field in this recipe */
+.field.unused {
+  opacity: 0.36;
+}
+
+.choice {
+  display: inline-flex;
+  justify-self: start;
+  overflow: hidden;
+
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+.choice button {
+  padding: 2px 13px;
+
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: var(--dim);
+}
+
+.choice button.on {
+  background: var(--amber);
+  color: #1d0f05;
+  font-weight: 600;
+}
+
+.controls details {
+  margin-top: 2px;
+}
+
+.controls summary {
+  width: fit-content;
+  padding: 3px 0;
+
+  color: var(--faint);
+  cursor: pointer;
+  font-size: 11.5px;
+}
+
+.controls summary:hover {
+  color: var(--dim);
+}
+
+/* What the control under the pointer does */
+.explain {
+  min-height: 84px;
+  margin: 0;
+  padding: 10px 14px 12px;
+
+  background: var(--raised);
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.explain code {
+  margin-right: 3px;
+  color: var(--amber-soft);
+}
+
+/* ------------------------------------------------------------------ */
+/* Narrow windows: one column, the picture first                      */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 1000px) {
+  html,
+  body {
+    height: auto;
+  }
+
+  .tagline {
+    display: none;
+  }
+
+  .readout {
+    gap: 14px;
+  }
+
+  .bench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stage {
+    order: -1;
+  }
+
+  .viewport {
+    height: 62vh;
+  }
+
+  .look-list {
+    max-height: 40vh;
+  }
+}

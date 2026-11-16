@@ -37,23 +37,17 @@ pub fn write(path: &Path, image: &Image) -> Result<()> {
         .unwrap_or_default()
         .to_ascii_lowercase();
 
-    let quantize = |levels: f32| {
-        image
-            .pixels
-            .iter()
-            .flatten()
-            .map(move |&v| (v.clamp(0.0, 1.0) * levels).round())
-    };
-
     match extension.as_str() {
         "png" | "tif" | "tiff" => {
-            let data: Vec<u16> = quantize(65535.0).map(|v| v as u16).collect();
+            let data: Vec<u16> =
+                image.quantized(65535.0).map(|v| v as u16).collect();
             ImageBuffer::<Rgb<u16>, _>::from_raw(width, height, data)
                 .expect("buffer matches dimensions")
                 .save(path)?;
         }
         "jpg" | "jpeg" => {
-            let data: Vec<u8> = quantize(255.0).map(|v| v as u8).collect();
+            let data: Vec<u8> =
+                image.quantized(255.0).map(|v| v as u8).collect();
             ImageBuffer::<Rgb<u8>, _>::from_raw(width, height, data)
                 .expect("buffer matches dimensions")
                 .save(path)?;

@@ -1,6 +1,11 @@
 [workspace]
 resolver = "2"
-members = ["crates/emulsion-core", "crates/emulsion-gpu", "crates/emulsion-cli"]
+members = [
+    "crates/emulsion-core",
+    "crates/emulsion-gpu",
+    "crates/emulsion-cli",
+    "crates/emulsion-web",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -15,14 +20,18 @@ emulsion-gpu = { path = "crates/emulsion-gpu" }
 anyhow = "1"
 bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
 clap = { version = "4", features = ["derive"] }
+console_error_panic_hook = "0.1"
 futures-channel = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "exr"] }
 include_dir = "0.7"
 pollster = "0.4"
 rayon = "1"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 thiserror = "2"
 toml = "1"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
 web-time = "1"
 wgpu = "30"
 

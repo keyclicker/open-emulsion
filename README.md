@@ -37,6 +37,30 @@ stacked on contrast.
 It renders on the GPU and falls back to the CPU (`--cpu` forces it).
 24 megapixels take about half a second on an integrated Radeon.
 
+## In the browser
+
+The same pipeline compiled to WebAssembly, behind one page: pick a
+look, tweak it, drop an image, see the film render.
+
+```sh
+web/build.sh              # → web/dist, a static directory
+web/build.sh ~/some/www   # ... and a copy where a server looks
+```
+
+Serve `web/dist` with any static server; it fetches nothing else. It
+renders through WebGPU where the browser has it and on the CPU
+reference where it does not (one thread: slower, the same pixels).
+`?cpu` in the URL forces the CPU. Either way a download matches the
+command line's PNG to one 16-bit step.
+
+The build needs a Rust toolchain with the `wasm32-unknown-unknown`
+target, and `wasm-bindgen`'s CLI in the version `Cargo.lock` pins
+(fetched with nix if it is not on `PATH`). A distro's toolchain may
+need naming: `CARGO=cargo-1.97 WASM_LD=wasm-ld-22 web/build.sh`.
+
+Chromium on Linux keeps WebGPU behind
+`--enable-unsafe-webgpu --enable-features=Vulkan`.
+
 ## What a look is made of
 
 | Recipe field            | What it does                                              |
@@ -97,6 +121,8 @@ See [`docs/papers/02-datasheets.md`](docs/papers/02-datasheets.md).
 | `crates/emulsion-core` | data model, spectral math, CPU reference       |
 | `crates/emulsion-gpu`  | the same pipeline in WGSL, tested against it   |
 | `crates/emulsion-cli`  | the `emulsion` binary                          |
+| `crates/emulsion-web`  | the pipeline as WebAssembly, for the page      |
+| `web/`                 | the page, and `build.sh` that builds it        |
 | `data/`                | digitized datasheets, standards, presets       |
 | `tools/`               | datasheet digitizer, model rules, figures      |
 | `docs/papers/`         | research notes                                 |

@@ -136,8 +136,12 @@ impl Renderer {
     }
 
     /// The adapter in use and its backend, e.g. `llvmpipe (vulkan)`.
+    /// A browser may keep the name to itself: then the backend alone.
     pub fn adapter(&self) -> String {
-        format!("{} ({})", self.info.name, self.info.backend)
+        match self.info.name.as_str() {
+            "" => self.info.backend.to_string(),
+            name => format!("{name} ({})", self.info.backend),
+        }
     }
 
     // -----------------------------------------------------------------

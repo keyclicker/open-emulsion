@@ -12,6 +12,8 @@ tuned by eye.
 | `crates/emulsion-core` | data model, spectral math, CPU reference     |
 | `crates/emulsion-gpu`  | wgpu pipeline (WGSL), must match the CPU ref |
 | `crates/emulsion-cli`  | `emulsion` binary                            |
+| `crates/emulsion-web`  | wasm module: the engine behind the page      |
+| `web/`                 | the page (plain JS) and its `build.sh`       |
 | `data/`                | measurements; schema in `data/README.md`     |
 | `tools/digitize/`      | datasheet → CSV (Python, run with `uv`)      |
 | `tools/reference/`     | standards → `data/reference`                 |
@@ -28,6 +30,10 @@ tuned by eye.
 - What the pipeline computes: `emulsion_core::plan` (a recipe
   resolved into tables) and `emulsion_core::render` (the tables
   executed). The GPU mirrors `render` and nothing else.
+- What the page shows: nothing of its own. `web/` calls
+  `emulsion-web`, which calls `plan` and a renderer; no pipeline logic
+  in JavaScript. A control's label and hint follow the field's docs in
+  `recipe.rs` (`web/fields.js`).
 - Why: `docs/papers`.
 
 ## Rules
@@ -49,5 +55,9 @@ tuned by eye.
 - The CPU reference in `emulsion-core` is the specification. The GPU
   path is tested against it: change `render.rs`, then the shader,
   then run `cargo test -p emulsion-gpu`.
+- `emulsion-gpu` is async for the browser's sake; native code calls
+  `blocking::Renderer`. After a change to `emulsion-web` or `web/`,
+  run `web/build.sh` (README, "In the browser") and look at the page:
+  `web/dist` is not committed.
 - After a change to `data/` or the model, rerun the experiments and
   the figures (`docs/papers/README.md`): the notes quote them.
