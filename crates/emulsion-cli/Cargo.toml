@@ -1,0 +1,17 @@
+[package]
+name = "emulsion-cli"
+description = "Film emulation: command line"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "emulsion"
+path = "src/main.rs"
+
+[dependencies]
+emulsion-core.workspace = true
+emulsion-gpu.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+image.workspace = true

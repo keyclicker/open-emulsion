@@ -1,0 +1,13 @@
+[package]
+name = "emulsion-core"
+description = "Film emulation: data model, spectral math, CPU reference"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+include_dir.workspace = true
+rayon.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true

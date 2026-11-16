@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = ["crates/emulsion-core", "crates/emulsion-gpu", "crates/emulsion-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+repository = "https://github.com/keyclicker/open-emulsion"
+
+[workspace.dependencies]
+emulsion-core = { path = "crates/emulsion-core" }
+emulsion-gpu = { path = "crates/emulsion-gpu" }
+
+anyhow = "1"
+bytemuck = { version = "1", features = ["derive"] }
+clap = { version = "4", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "exr"] }
+include_dir = "0.7"
+pollster = "0.4"
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+toml = "1"
+wgpu = "30"
+
+# Spectral solvers and blurs are unusable unoptimized
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+debug = 1
