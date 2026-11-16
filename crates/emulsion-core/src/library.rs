@@ -80,11 +80,17 @@ impl Library {
         names
     }
 
-    /// Ids of all stocks.
+    /// Ids of all stocks the model can use.
+    ///
+    /// A folder counts once it has both its metadata and its
+    /// characteristic curves: some datasheets print spectra only.
     pub fn stock_ids(&self) -> Vec<String> {
-        self.list("stocks")
-            .into_iter()
-            .filter(|id| self.exists(&format!("stocks/{id}/stock.toml")))
-            .collect()
+        let complete = |id: &String| {
+            ["stock.toml", "curves.csv"]
+                .iter()
+                .all(|file| self.exists(&format!("stocks/{id}/{file}")))
+        };
+
+        self.list("stocks").into_iter().filter(complete).collect()
     }
 }

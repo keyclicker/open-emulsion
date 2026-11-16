@@ -604,6 +604,10 @@ const RESPONSE_LO: f64 = -6.0;
 /// Printer points per log10 exposure: one point is 0.025 log E.
 const POINT: f64 = 0.025;
 
+/// The straight-line part of a negative's curve, as log10 exposure
+/// under and over mid gray: one stop under to three stops over.
+const STRAIGHT_LINE: (f64, f64) = (0.3, 0.9);
+
 /// Neutral exposures sampled to calibrate a scanner against a print.
 const NEUTRAL_STEPS: usize = 512;
 
@@ -647,9 +651,47 @@ fn positive_stage(
             Error::Unsupported("print.stock = \"none\" needs a scan".into())
         })?;
 
-        let response = neutral_response(film, axis_offset, |u| {
-            (seen(&scanner, u), [10f64.powf(u); 3])
-        });
+        let response = match recipe.transfer.inversion.as_str() {
+            // The whole neutral curve, inverted
+            "exact" => neutral_response(film, axis_offset, |u| {
+                (seen(&scanner, u), [10f64.powf(u); 3])
+            }),
+
+            "gamma" => {
+                let gray = 0.18f64.log10();
+                let at_gray = seen(&scanner, gray);
+                let base = scanner
+                    .transmittance(&film.dmin.transmittance())
+                    .map(f64::log10);
+
+                // Slope of the straight line: one stop under gray to
+                // three over
+                let (low, high) = (
+                    seen(&scanner, gray - STRAIGHT_LINE.0),
+                    seen(&scanner, gray + STRAIGHT_LINE.1),
+                );
+                let span = STRAIGHT_LINE.0 + STRAIGHT_LINE.1;
+                let gamma: Vec3 = std::array::from_fn(|k| (low[k] - high[k]) / span);
+
+                // Density over gray, divided by gamma, is log exposure
+                // over gray; clear film is black
+                let invert = |x: f64, k: usize| {
+                    0.18 * 10f64.powf((at_gray[k] - x) / gamma[k])
+                };
+                Lut::from_fn(RESPONSE_LO, 0.0, |x| {
+                    std::array::from_fn(|k| {
+                        (invert(x, k) - invert(base[k], k)).max(0.0)
+                    })
+                })
+            }
+
+            other => {
+                return Err(Error::Unknown {
+                    kind: "inversion",
+                    name: other.to_owned(),
+                });
+            }
+        };
         let to_rgb = exposure_to_rgb(library, output, observer, film)?;
 
         let weights = scanner.products.each_ref().map(Spectrum::to_f32);

@@ -141,6 +141,7 @@ fn inverting_a_scan_recovers_the_scene_grays() {
     let mut recipe = clean(FILM, "none");
     recipe.transfer.kind = "scan".into();
     recipe.transfer.scanner = "status_m".into();
+    recipe.transfer.inversion = "exact".into();
     let plan = plan(&recipe);
     assert!(matches!(plan.positive, Positive::Direct { .. }));
 
@@ -235,4 +236,51 @@ fn an_85_filter_brings_tungsten_film_back_to_neutral_in_daylight() {
     assert!((balanced - 1.0).abs() < 2e-3);
     assert!(daylight > 2.0, "{daylight}");
     assert!((corrected - 1.0).abs() < 0.25, "{corrected}");
+}
+
+#[test]
+fn a_gamma_inverted_scan_keeps_the_films_shoulder() {
+    let scan = |inversion: &str| {
+        let mut recipe = clean(FILM, "none");
+        recipe.transfer.kind = "scan".into();
+        recipe.transfer.inversion = inversion.into();
+        plan(&recipe)
+    };
+    let (gamma, exact) = (scan("gamma"), scan("exact"));
+
+    // Mid gray comes back in both
+    assert_close(render_flat(&gamma, [0.18; 3])[1], 0.18, 0.01, "gray");
+
+    // Seven stops over, the exact inversion still returns the scene;
+    // the straight-line one has rolled off with the film
+    let bright = [0.18 * 128.0; 3];
+    let (rolled, linear) = (render_flat(&gamma, bright)[1], render_flat(&exact, bright)[1]);
+    assert!(rolled < 0.8 * linear, "{rolled} vs {linear}");
+
+    // Unexposed film is black
+    assert!(render_flat(&gamma, [0.0; 3])[1] < 1e-3);
+}
+
+#[test]
+fn warm_colours_expose_every_film_alike() {
+    // A warm colour once exposed Gold 200's red record 14 times too
+    // much: its upsampled spectrum hid a spike in the far red, where
+    // only some films are sensitive. Films differ in the red record
+    // by tens of percent, not by factors.
+    let library = Library::Embedded;
+    let space = RgbSpace::parse("linear-srgb").unwrap();
+
+    for film in library.stock_ids() {
+        let recipe = clean(&film, PRINT);
+        let Ok(plan) = Plan::new(&library, &recipe, &space, &space, 4, 4) else {
+            continue;
+        };
+
+        for colour in [[0.5, 0.2, 0.15], [0.6, 0.1, 0.05], [0.5, 0.4, 0.1]] {
+            let exposure = render::expose(&plan, &Image::new(4, 4, colour));
+            let red = exposure.pixels[0][0] / colour[0];
+
+            assert!((0.5..1.6).contains(&red), "{film} {colour:?}: ×{red}");
+        }
+    }
 }

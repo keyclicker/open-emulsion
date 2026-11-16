@@ -103,6 +103,13 @@ pub struct TransferSettings {
     /// `"scanity"`, or `"camera:<camera>:<backlight>"`.
     #[serde(default = "default_scanner")]
     pub scanner: String,
+    /// Scan without a print: how density becomes a positive.
+    /// `"gamma"` divides density over the film base by the film's
+    /// mid-scale gamma, as Cineon-style scanning does: the film's toe
+    /// and shoulder stay in the picture. `"exact"` inverts the whole
+    /// neutral curve and returns scene exposure.
+    #[serde(default = "default_inversion")]
+    pub inversion: String,
 }
 
 /// The positive.
@@ -185,6 +192,10 @@ fn default_scanner() -> String {
     "status_m".into()
 }
 
+fn default_inversion() -> String {
+    "gamma".into()
+}
+
 fn default_print() -> String {
     "kodak_vision_2383".into()
 }
@@ -211,6 +222,7 @@ impl Default for TransferSettings {
             kind: default_transfer(),
             light: default_printer(),
             scanner: default_scanner(),
+            inversion: default_inversion(),
         }
     }
 }

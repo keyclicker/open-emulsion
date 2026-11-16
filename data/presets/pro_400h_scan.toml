@@ -1,0 +1,13 @@
+name = "Pro 400H, flat scan"
+description = "Fujicolor Pro 400H scanned narrow-band and inverted by its gamma, no print"
+
+[film]
+stock = "fuji_pro_400h"
+format = "135"
+
+[transfer]
+kind = "scan"
+scanner = "arriscan"
+
+[print]
+stock = "none"
