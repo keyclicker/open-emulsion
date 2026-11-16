@@ -31,7 +31,7 @@ pub mod upsample;
 
 pub use image::Image;
 pub use library::Library;
-pub use plan::Plan;
+pub use plan::{Plan, Planner};
 pub use recipe::Recipe;
 pub use spectrum::{Curve, Edge, Spectrum};
 pub use table::Table;

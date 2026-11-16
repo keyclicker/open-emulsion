@@ -534,7 +534,8 @@ mod tests {
 
     #[test]
     fn speed_point_reads_portra_400_as_iso_400() {
-        let stock = Stock::load(&Library::Embedded, "kodak_portra_400").unwrap();
+        let stock =
+            Stock::load(&Library::Embedded, "kodak_portra_400").unwrap();
         let speed = 2f64.sqrt() / 10f64.powf(speed_point(&stock.curves));
 
         assert!((speed - 400.0).abs() < 20.0, "ISO {speed:.0}");

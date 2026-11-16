@@ -1,7 +1,7 @@
 //! A recipe resolved into numbers: every table, spectrum and matrix a
 //! renderer needs, in the units of one image.
 //!
-//! [`Plan::new`] does all the modelling: it loads stocks, calibrates
+//! A [`Planner`] does all the modelling: it loads stocks, calibrates
 //! the exposure and the printer, converts µm to pixels. What is left
 //! for a renderer is arithmetic, which is why the CPU reference
 //! ([`crate::render`]) and the GPU pipeline can both execute the same
@@ -181,6 +181,9 @@ const HALATION_REACH: f64 = 4.0;
 impl Plan {
     /// Resolve `recipe` for an image of `width × height` pixels in
     /// colour space `input`, to be shown in `output`.
+    ///
+    /// One plan and no more: a [`Planner`] made for the occasion. Keep
+    /// your own to resolve many.
     pub fn new(
         library: &Library,
         recipe: &Recipe,
@@ -189,7 +192,50 @@ impl Plan {
         width: usize,
         height: usize,
     ) -> Result<Self, Error> {
+        Planner::new(library)?.plan(recipe, input, output, width, height)
+    }
+}
+
+/// Resolves recipes into [`Plan`]s.
+///
+/// It holds what no recipe changes: the observer, and the spectral
+/// upsampler solved for it, which is most of the work of a first plan.
+/// A program that renders one look after another keeps its planner.
+pub struct Planner {
+    library: Library,
+    observer: Observer,
+    upsampler: Upsampler,
+}
+
+impl Planner {
+    /// A planner over `library`.
+    pub fn new(library: &Library) -> Result<Self, Error> {
         let observer = Observer::cie_1931(library)?;
+        let upsampler = Upsampler::new(&observer);
+
+        Ok(Self {
+            library: library.clone(),
+            observer,
+            upsampler,
+        })
+    }
+
+    /// The library recipes are resolved in.
+    pub fn library(&self) -> &Library {
+        &self.library
+    }
+
+    /// Resolve `recipe` for an image of `width × height` pixels in
+    /// colour space `input`, to be shown in `output`.
+    pub fn plan(
+        &self,
+        recipe: &Recipe,
+        input: &RgbSpace,
+        output: &RgbSpace,
+        width: usize,
+        height: usize,
+    ) -> Result<Plan, Error> {
+        let (library, observer) = (&self.library, &self.observer);
 
         let stock = Stock::load(library, &recipe.film.stock)?;
         if stock.meta.kind != Kind::Negative {
@@ -209,8 +255,14 @@ impl Plan {
         // Exposure 1.0 is a white; the datasheet axis is lux-seconds
         let axis_offset = gray - 0.18f64.log10();
 
-        let (input_to_xyz, exposure) =
-            exposure_table(library, recipe, input, &observer, &film)?;
+        let (input_to_xyz, exposure) = exposure_table(
+            library,
+            recipe,
+            input,
+            observer,
+            &self.upsampler,
+            &film,
+        )?;
 
         let sharpness = sharpness_of(library, &stock)?;
         let develop = Development::new(recipe, &film, sharpness, axis_offset);
@@ -219,13 +271,13 @@ impl Plan {
             library,
             recipe,
             output,
-            &observer,
+            observer,
             &film,
             axis_offset,
             pixel_um,
         )?;
 
-        Ok(Self {
+        Ok(Plan {
             pixel_um,
             input_to_xyz,
             exposure,
@@ -279,10 +331,9 @@ fn exposure_table(
     recipe: &Recipe,
     input: &RgbSpace,
     observer: &Observer,
+    upsampler: &Upsampler,
     film: &Emulsion,
 ) -> Result<(Matrix, Vec<Pixel>), Error> {
-    let upsampler = Upsampler::new(observer);
-
     // Neutral input must land on the flat reflectance
     let adapt = adaptation(input.white, upsampler.white());
     let input_to_xyz = matrix(&mul_mat(&adapt, &input.to_xyz));
