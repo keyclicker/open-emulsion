@@ -226,7 +226,8 @@ fn an_85_filter_brings_tungsten_film_back_to_neutral_in_daylight() {
         recipe.film.light = light.into();
         recipe.film.filter = filter.into();
 
-        let exposure = render::expose(&plan(&recipe), &Image::new(4, 4, [0.18; 3]));
+        let exposure =
+            render::expose(&plan(&recipe), &Image::new(4, 4, [0.18; 3]));
         exposure.pixels[0][2] / exposure.pixels[0][0]
     };
 
@@ -256,7 +257,10 @@ fn a_gamma_inverted_scan_keeps_the_films_shoulder() {
     // Seven stops over, the exact inversion still returns the scene;
     // the straight-line one has rolled off with the film
     let bright = [0.18 * 128.0; 3];
-    let (rolled, linear) = (render_flat(&gamma, bright)[1], render_flat(&exact, bright)[1]);
+    let (rolled, linear) = (
+        render_flat(&gamma, bright)[1],
+        render_flat(&exact, bright)[1],
+    );
     assert!(rolled < 0.8 * linear, "{rolled} vs {linear}");
 
     // Unexposed film is black
@@ -274,7 +278,8 @@ fn warm_colours_expose_every_film_alike() {
 
     for film in library.stock_ids() {
         let recipe = clean(&film, PRINT);
-        let Ok(plan) = Plan::new(&library, &recipe, &space, &space, 4, 4) else {
+        let Ok(plan) = Plan::new(&library, &recipe, &space, &space, 4, 4)
+        else {
             continue;
         };
 
@@ -293,8 +298,9 @@ fn the_print_stock_adds_its_own_grain_and_softness() {
     let mut recipe = Recipe::new(FILM, PRINT);
     recipe.film.format = "super35".into();
     let space = RgbSpace::parse("linear-srgb").unwrap();
-    let plan = Plan::new(&Library::Embedded, &recipe, &space, &space, 4096, 3072)
-        .unwrap();
+    let plan =
+        Plan::new(&Library::Embedded, &recipe, &space, &space, 4096, 3072)
+            .unwrap();
 
     assert!(plan.print_grain.is_some());
     assert!(!plan.print_scatter.is_empty());
@@ -303,7 +309,8 @@ fn the_print_stock_adds_its_own_grain_and_softness() {
     let mut paper = Recipe::new(FILM, "kodak_endura_premier");
     paper.transfer.light = "enlarger".into();
     let plan =
-        Plan::new(&Library::Embedded, &paper, &space, &space, 4096, 3072).unwrap();
+        Plan::new(&Library::Embedded, &paper, &space, &space, 4096, 3072)
+            .unwrap();
 
     assert!(plan.print_grain.is_none());
     assert!(plan.print_scatter.is_empty());

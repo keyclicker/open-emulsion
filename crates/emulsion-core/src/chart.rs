@@ -20,7 +20,10 @@ const GRAY_STOPS: (i32, i32) = (-8, 8);
 /// The ColorChecker's 24 patches as linear RGB in `space`, lit by the
 /// space's own white (D65 for sRGB): measured reflectances, not the
 /// chart's nominal RGB values.
-pub fn colorchecker(library: &Library, space: &RgbSpace) -> Result<Vec<Pixel>, Error> {
+pub fn colorchecker(
+    library: &Library,
+    space: &RgbSpace,
+) -> Result<Vec<Pixel>, Error> {
     let observer = Observer::cie_1931(library)?;
     let light = Illuminant::parse("d65").spectrum(library)?;
     let chart = library.reference("target_colorchecker_classic.csv")?;
@@ -40,7 +43,11 @@ pub fn colorchecker(library: &Library, space: &RgbSpace) -> Result<Vec<Pixel>, E
 }
 
 /// Render the chart, `width` pixels wide, 3:2, in linear `space`.
-pub fn chart(library: &Library, space: &RgbSpace, width: usize) -> Result<Image, Error> {
+pub fn chart(
+    library: &Library,
+    space: &RgbSpace,
+    width: usize,
+) -> Result<Image, Error> {
     let patches = colorchecker(library, space)?;
     let height = width * 2 / 3;
 
@@ -87,7 +94,8 @@ fn lights(u: f32, v: f32) -> Pixel {
 
     // Discs shrink as they brighten, like a receding row of lamps
     let radius = 0.05 / (1.0 + index as f32 * 0.6);
-    let distance = ((u - centre.0).powi(2) * 1.44 + (v - centre.1).powi(2)).sqrt();
+    let distance =
+        ((u - centre.0).powi(2) * 1.44 + (v - centre.1).powi(2)).sqrt();
 
     match distance < radius {
         true => [BACKGROUND * 2f32.powi(4 + 3 * index as i32); 3],

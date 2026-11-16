@@ -25,8 +25,10 @@ impl Table {
         let mut lines = text.lines().filter(|line| !line.trim().is_empty());
         let header = lines.next().ok_or_else(|| malformed("empty".into()))?;
 
-        let names: Vec<String> =
-            header.split(',').map(|name| name.trim().to_owned()).collect();
+        let names: Vec<String> = header
+            .split(',')
+            .map(|name| name.trim().to_owned())
+            .collect();
         let mut columns = vec![Vec::new(); names.len()];
 
         for (row, line) in lines.enumerate() {
@@ -46,7 +48,10 @@ impl Table {
                     f64::NAN
                 } else {
                     cell.parse().map_err(|_| {
-                        malformed(format!("row {}: bad number {cell:?}", row + 2))
+                        malformed(format!(
+                            "row {}: bad number {cell:?}",
+                            row + 2
+                        ))
                     })?
                 };
                 column.push(value);
@@ -71,12 +76,9 @@ impl Table {
 
     /// Whether a column exists and holds at least two values.
     pub fn has(&self, name: &str) -> bool {
-        self.names
-            .iter()
-            .position(|n| n == name)
-            .is_some_and(|i| {
-                self.columns[i].iter().filter(|v| v.is_finite()).count() >= 2
-            })
+        self.names.iter().position(|n| n == name).is_some_and(|i| {
+            self.columns[i].iter().filter(|v| v.is_finite()).count() >= 2
+        })
     }
 
     /// One column against the abscissa, where it is plotted.
@@ -105,7 +107,10 @@ impl Table {
     /// values is its own curve.
     pub fn branches(&self, name: &str) -> Result<Vec<Curve>, Error> {
         if !self.has(name) {
-            return Err(Error::data(&self.origin, format!("no column {name:?}")));
+            return Err(Error::data(
+                &self.origin,
+                format!("no column {name:?}"),
+            ));
         }
 
         let index = self.names.iter().position(|n| n == name).unwrap();
@@ -154,7 +159,8 @@ mod tests {
     #[test]
     fn gaps_split_branches() {
         let text = "x,a\n0,1\n1,2\n2,\n3,5\n4,\n5,7\n6,8\n7,9\n";
-        let branches = Table::parse("test", text).unwrap().branches("a").unwrap();
+        let branches =
+            Table::parse("test", text).unwrap().branches("a").unwrap();
 
         // The lone value at x = 3 is not a curve
         assert_eq!(branches.len(), 2);

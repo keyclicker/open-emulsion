@@ -132,7 +132,10 @@ fn list(library: &Library, what: &str) {
             for id in library.stock_ids() {
                 match Stock::load(library, &id) {
                     Ok(stock) => {
-                        println!("{id:32} {:?}: {}", stock.meta.kind, stock.meta.name)
+                        println!(
+                            "{id:32} {:?}: {}",
+                            stock.meta.kind, stock.meta.name
+                        )
                     }
                     Err(error) => println!("{id:32} unreadable: {error}"),
                 }
@@ -162,14 +165,15 @@ fn run_render(library: &Library, args: &RenderArgs) -> Result<()> {
     let recipe = recipe(library, args)?;
 
     let is_exr = |path: &PathBuf| path.extension().is_some_and(|e| e == "exr");
-    let space = |explicit: &Option<String>, path: &PathBuf| -> Result<RgbSpace> {
-        let name = match explicit {
-            Some(name) => name.as_str(),
-            None if is_exr(path) => "linear-srgb",
-            None => "srgb",
+    let space =
+        |explicit: &Option<String>, path: &PathBuf| -> Result<RgbSpace> {
+            let name = match explicit {
+                Some(name) => name.as_str(),
+                None if is_exr(path) => "linear-srgb",
+                None => "srgb",
+            };
+            Ok(RgbSpace::parse(name)?)
         };
-        Ok(RgbSpace::parse(name)?)
-    };
     let input_space = space(&args.input_space, &args.input)?;
     let output_space = space(&args.output_space, &args.output)?;
 

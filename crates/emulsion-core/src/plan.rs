@@ -300,7 +300,8 @@ fn exposure_table(
 
             let mut light =
                 illuminant.spectrum(library)? * lens_transmittance(library)?;
-            for filter in recipe.film.filter.split('+').filter(|f| *f != "none") {
+            for filter in recipe.film.filter.split('+').filter(|f| *f != "none")
+            {
                 light = light * filter_transmittance(library, filter.trim())?;
             }
 
@@ -310,7 +311,8 @@ fn exposure_table(
 
     let gain = 2f64.powf(recipe.film.exposure);
     let table = upsampler.bake(|reflectance| {
-        film.exposure(&(*reflectance * scene_light)).map(|v| v * gain)
+        film.exposure(&(*reflectance * scene_light))
+            .map(|v| v * gain)
     });
 
     let table = table.into_iter().map(|e| e.map(|v| v as f32)).collect();
@@ -322,7 +324,10 @@ fn exposure_table(
 /// Looks through `reference/filter_*.csv` (spectral densities) for a
 /// column `<name>` or `w<name>`, then for a single-filter file
 /// `filter_wratten_<name>.csv`.
-fn filter_transmittance(library: &Library, name: &str) -> Result<Spectrum, Error> {
+fn filter_transmittance(
+    library: &Library,
+    name: &str,
+) -> Result<Spectrum, Error> {
     let density = library
         .list("reference")
         .into_iter()
@@ -334,7 +339,9 @@ fn filter_transmittance(library: &Library, name: &str) -> Result<Spectrum, Error
             [name.to_owned(), format!("w{name}")]
                 .iter()
                 .find_map(|column| table.curve(column).ok())
-                .or_else(|| single.then(|| table.curve("density").ok()).flatten())
+                .or_else(|| {
+                    single.then(|| table.curve("density").ok()).flatten()
+                })
         })
         .ok_or_else(|| Error::Unknown {
             kind: "filter",
@@ -354,9 +361,10 @@ pub fn sharpness_of(
     stock: &Stock,
 ) -> Result<Option<[Sharpness; 3]>, Error> {
     let fitted = |stock: &Stock| {
-        stock.mtf.as_ref().map(|mtf| {
-            fit_sharpness(mtf, stock.meta.mtf.square_wave()).records
-        })
+        stock
+            .mtf
+            .as_ref()
+            .map(|mtf| fit_sharpness(mtf, stock.meta.mtf.square_wave()).records)
     };
 
     match (&stock.mtf, &stock.model.mtf_donor) {
@@ -434,8 +442,12 @@ fn halation_plan(
             let mut sum = 0.0;
             for sy in 0..4 {
                 for sx in 0..4 {
-                    let dx = kx as f64 - radius as f64 + (sx as f64 + 0.5) / 4.0 - 0.5;
-                    let dy = ky as f64 - radius as f64 + (sy as f64 + 0.5) / 4.0 - 0.5;
+                    let dx = kx as f64 - radius as f64
+                        + (sx as f64 + 0.5) / 4.0
+                        - 0.5;
+                    let dy = ky as f64 - radius as f64
+                        + (sy as f64 + 0.5) / 4.0
+                        - 0.5;
                     sum += halation.profile(dx.hypot(dy) * cell_um);
                 }
             }
@@ -543,7 +555,11 @@ fn grain_plan(
     let aperture = std::f64::consts::PI * (APERTURE_UM / 2.0).powi(2);
     let scale = amount * (aperture / (pixel_um * pixel_um)).sqrt();
 
-    let top = emulsion.curves.iter().map(Curve::max).fold(f64::MIN, f64::max);
+    let top = emulsion
+        .curves
+        .iter()
+        .map(Curve::max)
+        .fold(f64::MIN, f64::max);
     let sigma = Lut::from_fn(0.0, top, |amount| {
         std::array::from_fn(|k| scale * grain.sigma[k].eval(amount, Edge::Hold))
     });
@@ -551,7 +567,11 @@ fn grain_plan(
     let blur = grain.cloud_um / pixel_um;
     Some(GrainPlan {
         sigma,
-        blur: if blur < 2.0 * MIN_SIGMA_PX { 0.0 } else { blur as f32 },
+        blur: if blur < 2.0 * MIN_SIGMA_PX {
+            0.0
+        } else {
+            blur as f32
+        },
         seed,
     })
 }
@@ -697,7 +717,8 @@ fn positive_stage(
                     seen(&scanner, gray + STRAIGHT_LINE.1),
                 );
                 let span = STRAIGHT_LINE.0 + STRAIGHT_LINE.1;
-                let gamma: Vec3 = std::array::from_fn(|k| (low[k] - high[k]) / span);
+                let gamma: Vec3 =
+                    std::array::from_fn(|k| (low[k] - high[k]) / span);
 
                 // Density over gray, divided by gamma, is log exposure
                 // over gray; clear film is black
@@ -747,7 +768,8 @@ fn positive_stage(
     let print = Emulsion::build(library, &print_stock)?;
 
     let printer_light = printer_light(library, &recipe.transfer.light)?;
-    let printer = Densitometer::new(print.sensitivity.map(|s| s * printer_light));
+    let printer =
+        Densitometer::new(print.sensitivity.map(|s| s * printer_light));
 
     let view = View::new(library, recipe, observer, reflective)?;
 
@@ -771,12 +793,15 @@ fn positive_stage(
         aim_exposure + trim - reference[k]
     });
     let print_response = |x: Vec3| -> Vec3 {
-        std::array::from_fn(|k| print.curves[k].eval(x[k] + shift[k], Edge::Hold))
+        std::array::from_fn(|k| {
+            print.curves[k].eval(x[k] + shift[k], Edge::Hold)
+        })
     };
 
     let (eyes, response) = match scanner {
         None => {
-            let response = Lut::from_fn(RESPONSE_LO, 0.0, |x| print_response([x; 3]));
+            let response =
+                Lut::from_fn(RESPONSE_LO, 0.0, |x| print_response([x; 3]));
             (printer, response)
         }
 
@@ -887,7 +912,9 @@ pub fn scanner(library: &Library, name: &str) -> Result<Densitometer, Error> {
             .reference(&format!("camera_{camera}.csv"))?
             .curves(["r", "g", "b"])?
             .map(|curve| curve.spectrum(Edge::Zero));
-        let light = match library.reference("cie_illuminant_led.csv")?.curve(backlight)
+        let light = match library
+            .reference("cie_illuminant_led.csv")?
+            .curve(backlight)
         {
             Ok(led) => led.spectrum(Edge::Zero),
             Err(_) => Illuminant::parse(backlight).spectrum(library)?,
@@ -998,7 +1025,8 @@ impl View {
         let mut amounts = [density; 3];
         for _ in 0..50 {
             let xyz = self.xyz(print, amounts);
-            let error: Vec<f64> = (0..3).map(|i| xyz[i] / target[i] - 1.0).collect();
+            let error: Vec<f64> =
+                (0..3).map(|i| xyz[i] / target[i] - 1.0).collect();
             if error.iter().all(|e| e.abs() < 1e-10) {
                 break;
             }
@@ -1010,7 +1038,8 @@ impl View {
                         .map(|j| {
                             let mut moved = amounts;
                             moved[j] += 1e-6;
-                            let shifted = self.xyz(print, moved)[i] / target[i] - 1.0;
+                            let shifted =
+                                self.xyz(print, moved)[i] / target[i] - 1.0;
                             (shifted - error[i]) / 1e-6
                         })
                         .collect()
@@ -1029,7 +1058,12 @@ impl View {
     }
 
     /// The positive stage for a print shown in `output`.
-    fn positive(&self, print: &Emulsion, output: &RgbSpace, recipe: &Recipe) -> Positive {
+    fn positive(
+        &self,
+        print: &Emulsion,
+        output: &RgbSpace,
+        recipe: &Recipe,
+    ) -> Positive {
         // The viewer is adapted to the light; display white is either
         // that light or the clear base under it
         let gain = match recipe.view.white.as_str() {
@@ -1038,7 +1072,8 @@ impl View {
         };
 
         let adapt = adaptation(self.white, output.white);
-        let to_rgb = mul_mat(&output.from_xyz, &adapt).map(|row| row.map(|v| v * gain));
+        let to_rgb =
+            mul_mat(&output.from_xyz, &adapt).map(|row| row.map(|v| v * gain));
 
         Positive::Print {
             layers: layers(print),

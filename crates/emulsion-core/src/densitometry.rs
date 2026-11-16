@@ -83,7 +83,12 @@ impl Densitometer {
     /// Channel transmittances of a spectral transmittance.
     pub fn transmittance(&self, transmittance: &Spectrum) -> Vec3 {
         self.products.each_ref().map(|product| {
-            product.0.iter().zip(&transmittance.0).map(|(p, t)| p * t).sum()
+            product
+                .0
+                .iter()
+                .zip(&transmittance.0)
+                .map(|(p, t)| p * t)
+                .sum()
         })
     }
 
@@ -161,7 +166,10 @@ mod tests {
             crate::spectrum::wavelength(i)
         };
 
-        assert_eq!(status_m.products.each_ref().map(peak), [640.0, 540.0, 450.0]);
+        assert_eq!(
+            status_m.products.each_ref().map(peak),
+            [640.0, 540.0, 450.0]
+        );
     }
 
     #[test]
@@ -181,7 +189,8 @@ mod tests {
         for j in 0..3 {
             let mut shifted = amounts;
             shifted[j] += 1e-6;
-            let (moved, _) = status_m.density_and_jacobian(&base, &dyes, shifted);
+            let (moved, _) =
+                status_m.density_and_jacobian(&base, &dyes, shifted);
 
             for k in 0..3 {
                 let numeric = (moved[k] - density[k]) / 1e-6;

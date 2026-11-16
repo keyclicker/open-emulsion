@@ -105,9 +105,8 @@ impl Upsampler {
             let luminance = BRIGHTNESS * limit[iy * GRID + ix];
             let [x, y] = xy_of(ix, iy);
 
-            (luminance > 1e-4 && y > 1e-3).then(|| {
-                [x / y, 1.0, (1.0 - x - y) / y].map(|v| v * luminance)
-            })
+            (luminance > 1e-4 && y > 1e-3)
+                .then(|| [x / y, 1.0, (1.0 - x - y) / y].map(|v| v * luminance))
         };
 
         // Flood outwards from white, each cell starting from a solved
@@ -118,8 +117,8 @@ impl Upsampler {
         let mut queue = VecDeque::new();
 
         let flat = [0.0, 0.0, 0.0];
-        cells[start.1 * GRID + start.0] = target(start.0, start.1)
-            .and_then(|xyz| solver.solve(xyz, flat));
+        cells[start.1 * GRID + start.0] =
+            target(start.0, start.1).and_then(|xyz| solver.solve(xyz, flat));
         visited[start.1 * GRID + start.0] = true;
         queue.push_back(start);
 
@@ -294,9 +293,8 @@ fn fill_holes(limit: &[f64]) -> Vec<f64> {
                 return limit[index];
             }
 
-            let filled: Vec<f64> = neighbourhood(limit, index)
-                .filter(|&v| v > 0.0)
-                .collect();
+            let filled: Vec<f64> =
+                neighbourhood(limit, index).filter(|&v| v > 0.0).collect();
             match filled.len() >= 3 {
                 true => filled.iter().sum::<f64>() / filled.len() as f64,
                 false => 0.0,
@@ -324,7 +322,10 @@ fn smooth(limit: &[f64]) -> Vec<f64> {
 }
 
 /// The up to eight cells around `index`.
-fn neighbourhood(limit: &[f64], index: usize) -> impl Iterator<Item = f64> + '_ {
+fn neighbourhood(
+    limit: &[f64],
+    index: usize,
+) -> impl Iterator<Item = f64> + '_ {
     let (ix, iy) = ((index % GRID) as isize, (index / GRID) as isize);
 
     (-1..=1)
@@ -404,7 +405,8 @@ impl Solver {
             let mut accepted = false;
             let mut fraction = 1.0;
             for _ in 0..12 {
-                let trial: Vec3 = std::array::from_fn(|i| c[i] + fraction * step[i]);
+                let trial: Vec3 =
+                    std::array::from_fn(|i| c[i] + fraction * step[i]);
                 let trial_r = self.residual(trial, target);
 
                 if norm(trial_r) < norm(r) {
@@ -514,10 +516,14 @@ mod tests {
         let (upsampler, _) = upsampler();
         let band = |nm: f64| ((nm - wavelength(0)) / 5.0) as usize;
 
-        for target in [[0.4318, 0.3521], [0.50, 0.35], [0.64, 0.33], [0.45, 0.45]] {
+        for target in
+            [[0.4318, 0.3521], [0.50, 0.35], [0.64, 0.33], [0.45, 0.45]]
+        {
             let (fx, fy) = cell_of(target);
-            let rho =
-                reflectance(upsampler.coefficients(fx.round() as usize, fy.round() as usize));
+            let rho = reflectance(
+                upsampler
+                    .coefficients(fx.round() as usize, fy.round() as usize),
+            );
 
             assert!(
                 rho[band(650.0)] > 0.5 * rho[band(760.0)],

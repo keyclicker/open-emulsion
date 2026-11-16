@@ -59,7 +59,8 @@ pub fn write(path: &Path, image: &Image) -> Result<()> {
                 .save(path)?;
         }
         "exr" => {
-            let data: Vec<f32> = image.pixels.iter().flatten().copied().collect();
+            let data: Vec<f32> =
+                image.pixels.iter().flatten().copied().collect();
             ImageBuffer::<Rgb<f32>, _>::from_raw(width, height, data)
                 .expect("buffer matches dimensions")
                 .save(path)?;

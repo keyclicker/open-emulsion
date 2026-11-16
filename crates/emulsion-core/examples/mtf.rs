@@ -22,7 +22,11 @@ fn main() {
             println!(
                 "  {name}: core {:.2} × {:.1} µm, tail {:.1} µm, \
                  inhibition {:.3} over {:.1} µm",
-                s.core_weight, s.core_um, s.tail_um, s.inhibition, s.diffusion_um
+                s.core_weight,
+                s.core_um,
+                s.tail_um,
+                s.inhibition,
+                s.diffusion_um
             );
         }
     }

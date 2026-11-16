@@ -88,7 +88,11 @@ impl Curve {
         let n = self.x.len();
 
         if x < self.x[0] || x > self.x[n - 1] {
-            let (i, j) = if x < self.x[0] { (0, 1) } else { (n - 1, n - 2) };
+            let (i, j) = if x < self.x[0] {
+                (0, 1)
+            } else {
+                (n - 1, n - 2)
+            };
             let slope = (self.y[j] - self.y[i]) / (self.x[j] - self.x[i]);
             let linear = self.y[i] + slope * (x - self.x[i]);
 

@@ -236,7 +236,8 @@ impl Stock {
             curves: {
                 // Put curves drawn apart back where they belong
                 let drawn = table("curves.csv")?.curves(["r", "g", "b"])?;
-                let offset = meta.curves.plotted_offset.unwrap_or_default().array();
+                let offset =
+                    meta.curves.plotted_offset.unwrap_or_default().array();
 
                 std::array::from_fn(|k| Curve {
                     x: drawn[k].x.iter().map(|x| x - offset[k]).collect(),

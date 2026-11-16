@@ -118,20 +118,19 @@ const INHIBITION_PRIOR: f64 = 0.01;
 /// chemical species diffusing through one gelatin pack.
 pub fn fit_sharpness(mtf: &[Curve; 3], square_wave: bool) -> SharpnessFit {
     // Published samples, as (record, frequency, log10 response)
-    let samples: Vec<(usize, f64, f64)> = mtf
-        .iter()
-        .enumerate()
-        .flat_map(|(k, curve)| {
-            curve
-                .x
-                .iter()
-                .zip(&curve.y)
-                .map(move |(&f, &percent)| (k, f, (percent / 100.0).log10()))
-        })
-        .collect();
+    let samples: Vec<(usize, f64, f64)> =
+        mtf.iter()
+            .enumerate()
+            .flat_map(|(k, curve)| {
+                curve.x.iter().zip(&curve.y).map(move |(&f, &percent)| {
+                    (k, f, (percent / 100.0).log10())
+                })
+            })
+            .collect();
 
     // Parameters are unconstrained; a logistic maps each to its range
-    let within = |(lo, hi): (f64, f64), p: f64| lo + (hi - lo) / (1.0 + (-p).exp());
+    let within =
+        |(lo, hi): (f64, f64), p: f64| lo + (hi - lo) / (1.0 + (-p).exp());
     let unpack = |p: &[f64]| -> [Sharpness; 3] {
         std::array::from_fn(|k| {
             let q = &p[1 + 4 * k..5 + 4 * k];
@@ -162,7 +161,9 @@ pub fn fit_sharpness(mtf: &[Curve; 3], square_wave: bool) -> SharpnessFit {
     // start in each and keep the best
     let fit = [-2.5, -1.2, 0.0, 1.5]
         .into_iter()
-        .flat_map(|diffusion| [-2.0, 0.0].map(|inhibition| (diffusion, inhibition)))
+        .flat_map(|diffusion| {
+            [-2.0, 0.0].map(|inhibition| (diffusion, inhibition))
+        })
         .map(|(diffusion, inhibition)| {
             let mut start = vec![diffusion];
             for _ in 0..3 {
@@ -181,8 +182,9 @@ pub fn fit_sharpness(mtf: &[Curve; 3], square_wave: bool) -> SharpnessFit {
             records[k].response(f, square_wave).max(1e-6).log10() - log_response
         })
         .collect();
-    let rms_log =
-        (errors.iter().map(|e| e * e).sum::<f64>() / errors.len() as f64).sqrt();
+    let rms_log = (errors.iter().map(|e| e * e).sum::<f64>()
+        / errors.len() as f64)
+        .sqrt();
 
     SharpnessFit { records, rms_log }
 }
@@ -411,7 +413,9 @@ impl Grain {
         self.sigma
             .iter()
             .zip(WEIGHTS)
-            .map(|(sigma, weight)| weight * sigma.eval(amount, Edge::Hold).powi(2))
+            .map(|(sigma, weight)| {
+                weight * sigma.eval(amount, Edge::Hold).powi(2)
+            })
             .sum::<f64>()
             .sqrt()
     }
@@ -440,7 +444,11 @@ mod tests {
             100.0 * truth.mtf(10f64.powf(log_f))
         });
         let curve = Curve::new(
-            curve.x.iter().map(|x| 10f64.powf(*x)).zip(curve.y.iter().copied()),
+            curve
+                .x
+                .iter()
+                .map(|x| 10f64.powf(*x))
+                .zip(curve.y.iter().copied()),
         );
 
         let fit = fit_sharpness(&[curve.clone(), curve.clone(), curve], false);
@@ -512,7 +520,8 @@ mod tests {
         assert!((grain.visual(1.0) - 0.004).abs() < 1e-9);
 
         // Blue is twice green, and a quarter of the density halves σ
-        let at = |k: usize, amount: f64| grain.sigma[k].eval(amount, Edge::Hold);
+        let at =
+            |k: usize, amount: f64| grain.sigma[k].eval(amount, Edge::Hold);
         assert!((at(2, 1.0) / at(1, 1.0) - 2.0).abs() < 1e-9);
         assert!((at(1, 0.25) / at(1, 1.0) - 0.5).abs() < 1e-3);
     }

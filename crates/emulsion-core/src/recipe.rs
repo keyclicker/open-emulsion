@@ -328,21 +328,81 @@ pub struct Format {
 
 /// Camera apertures of the formats recipes can name.
 pub const FORMATS: &[Format] = &[
-    Format { name: "super8", width_mm: 5.79, height_mm: 4.01 },
-    Format { name: "16mm", width_mm: 10.26, height_mm: 7.49 },
-    Format { name: "super16", width_mm: 12.52, height_mm: 7.41 },
-    Format { name: "35mm-academy", width_mm: 21.95, height_mm: 16.00 },
-    Format { name: "super35", width_mm: 24.89, height_mm: 18.66 },
-    Format { name: "half-frame", width_mm: 24.0, height_mm: 18.0 },
-    Format { name: "135", width_mm: 36.0, height_mm: 24.0 },
-    Format { name: "vistavision", width_mm: 37.72, height_mm: 24.92 },
-    Format { name: "65mm", width_mm: 52.48, height_mm: 23.01 },
-    Format { name: "645", width_mm: 56.0, height_mm: 41.5 },
-    Format { name: "6x6", width_mm: 56.0, height_mm: 56.0 },
-    Format { name: "6x7", width_mm: 70.0, height_mm: 56.0 },
-    Format { name: "imax", width_mm: 70.41, height_mm: 52.63 },
-    Format { name: "4x5", width_mm: 120.0, height_mm: 95.0 },
-    Format { name: "8x10", width_mm: 240.0, height_mm: 190.0 },
+    Format {
+        name: "super8",
+        width_mm: 5.79,
+        height_mm: 4.01,
+    },
+    Format {
+        name: "16mm",
+        width_mm: 10.26,
+        height_mm: 7.49,
+    },
+    Format {
+        name: "super16",
+        width_mm: 12.52,
+        height_mm: 7.41,
+    },
+    Format {
+        name: "35mm-academy",
+        width_mm: 21.95,
+        height_mm: 16.00,
+    },
+    Format {
+        name: "super35",
+        width_mm: 24.89,
+        height_mm: 18.66,
+    },
+    Format {
+        name: "half-frame",
+        width_mm: 24.0,
+        height_mm: 18.0,
+    },
+    Format {
+        name: "135",
+        width_mm: 36.0,
+        height_mm: 24.0,
+    },
+    Format {
+        name: "vistavision",
+        width_mm: 37.72,
+        height_mm: 24.92,
+    },
+    Format {
+        name: "65mm",
+        width_mm: 52.48,
+        height_mm: 23.01,
+    },
+    Format {
+        name: "645",
+        width_mm: 56.0,
+        height_mm: 41.5,
+    },
+    Format {
+        name: "6x6",
+        width_mm: 56.0,
+        height_mm: 56.0,
+    },
+    Format {
+        name: "6x7",
+        width_mm: 70.0,
+        height_mm: 56.0,
+    },
+    Format {
+        name: "imax",
+        width_mm: 70.41,
+        height_mm: 52.63,
+    },
+    Format {
+        name: "4x5",
+        width_mm: 120.0,
+        height_mm: 95.0,
+    },
+    Format {
+        name: "8x10",
+        width_mm: 240.0,
+        height_mm: 190.0,
+    },
 ];
 
 impl Format {

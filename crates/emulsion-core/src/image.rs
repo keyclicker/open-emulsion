@@ -64,7 +64,11 @@ impl Image {
     }
 
     /// Combine with another image of the same size, pixel by pixel.
-    pub fn zip(&self, other: &Self, f: impl Fn(Pixel, Pixel) -> Pixel + Sync) -> Self {
+    pub fn zip(
+        &self,
+        other: &Self,
+        f: impl Fn(Pixel, Pixel) -> Pixel + Sync,
+    ) -> Self {
         assert_eq!((self.width, self.height), (other.width, other.height));
 
         Self {

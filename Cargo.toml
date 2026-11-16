@@ -24,6 +24,14 @@ thiserror = "2"
 toml = "1"
 wgpu = "30"
 
+[workspace.lints.clippy]
+# Numeric code indexes small fixed arrays by record and by band
+needless_range_loop = "allow"
+# Tuples of primaries and matrices read fine without a type alias
+type_complexity = "allow"
+# Plans hold a handful of big tables by value: built once, never moved
+large_enum_variant = "allow"
+
 # Spectral solvers and blurs are unusable unoptimized
 [profile.dev]
 opt-level = 2

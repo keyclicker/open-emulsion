@@ -45,7 +45,8 @@ pub fn expose(plan: &Plan, input: &Image) -> Image {
             return [0.0; 3];
         }
 
-        let per_unit = chromaticity_lookup(&plan.exposure, xyz[0] / sum, xyz[1] / sum);
+        let per_unit =
+            chromaticity_lookup(&plan.exposure, xyz[0] / sum, xyz[1] / sum);
         per_unit.map(|v| (v * sum).max(0.0))
     })
 }
@@ -128,7 +129,8 @@ fn spread(image: &Image, lobes: &[Lobe]) -> Image {
 
 /// Exposure → dye amounts of the negative, grain included.
 pub fn develop(plan: &Plan, exposure: &Image) -> Image {
-    let log_exposure = exposure.map(|e| e.map(|v| v.max(EXPOSURE_FLOOR).log10()));
+    let log_exposure =
+        exposure.map(|e| e.map(|v| v.max(EXPOSURE_FLOOR).log10()));
 
     // First pass: what would develop with no inhibition feedback
     let first = log_exposure.map(|u| plan.develop.sample(u));
@@ -215,7 +217,9 @@ pub fn see(plan: &Plan, negative: &Image) -> Image {
 /// What the positive makes of the light it saw: print dye amounts, or
 /// scene exposures when a scan is inverted.
 pub fn respond(plan: &Plan, seen: &Image) -> Image {
-    seen.map(|light| plan.response.sample(light.map(|v| v.max(DARKEST).log10())))
+    seen.map(|light| {
+        plan.response.sample(light.map(|v| v.max(DARKEST).log10()))
+    })
 }
 
 /// Print dye amounts under the viewing light, or scene exposures

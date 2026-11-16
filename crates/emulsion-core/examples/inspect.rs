@@ -8,7 +8,11 @@ use emulsion_core::stock::Stock;
 fn main() {
     let library = Library::Embedded;
     let ids: Vec<String> = std::env::args().skip(1).collect();
-    let ids = if ids.is_empty() { library.stock_ids() } else { ids };
+    let ids = if ids.is_empty() {
+        library.stock_ids()
+    } else {
+        ids
+    };
 
     for id in ids {
         match Emulsion::load(&library, &id) {

@@ -41,10 +41,12 @@ fn main() {
         let slopes: Vec<f64> = (0..3)
             .map(|k| {
                 let curve = &print.curves[k];
-                let x = emulsion_core::math::bisect(curve.lo(), curve.hi(), |x| {
-                    curve.eval(x, Edge::Hold) - aim[k]
-                });
-                (curve.eval(x + 0.05, Edge::Hold) - curve.eval(x - 0.05, Edge::Hold))
+                let x =
+                    emulsion_core::math::bisect(curve.lo(), curve.hi(), |x| {
+                        curve.eval(x, Edge::Hold) - aim[k]
+                    });
+                (curve.eval(x + 0.05, Edge::Hold)
+                    - curve.eval(x - 0.05, Edge::Hold))
                     / 0.1
             })
             .collect();
@@ -87,7 +89,8 @@ fn main() {
             .collect();
 
         // Printing gamma over the two stops around gray
-        let (lo, hi) = (density(&printer, gray - 0.3), density(&printer, gray + 0.3));
+        let (lo, hi) =
+            (density(&printer, gray - 0.3), density(&printer, gray + 0.3));
         let gamma: Vec<f64> = (0..3).map(|k| (hi[k] - lo[k]) / 0.6).collect();
 
         // Status M → APD over a set of colour patches: least squares
@@ -95,7 +98,8 @@ fn main() {
         let mut rows = Vec::new();
         let mut targets: [Vec<f64>; 3] = Default::default();
         for step in 0..125 {
-            let amounts = [step % 5, (step / 5) % 5, step / 25].map(|i| i as f64 * 0.5);
+            let amounts =
+                [step % 5, (step / 5) % 5, step / 25].map(|i| i as f64 * 0.5);
             let spectral = film.spectral_density(amounts);
 
             let m = status_m.density(&spectral);

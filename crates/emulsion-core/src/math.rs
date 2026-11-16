@@ -136,7 +136,11 @@ pub fn levenberg_marquardt(
             .map(|col| col.iter().zip(&r).map(|(j, r)| j * r).sum())
             .collect();
         let hessian = |i: usize, j: usize| -> f64 {
-            jacobian[i].iter().zip(&jacobian[j]).map(|(a, b)| a * b).sum()
+            jacobian[i]
+                .iter()
+                .zip(&jacobian[j])
+                .map(|(a, b)| a * b)
+                .sum()
         };
 
         // Raise the damping until a step lowers the cost
@@ -147,7 +151,11 @@ pub fn levenberg_marquardt(
                     (0..n)
                         .map(|j| {
                             let h = hessian(i, j);
-                            if i == j { h * (1.0 + damping) + 1e-12 } else { h }
+                            if i == j {
+                                h * (1.0 + damping) + 1e-12
+                            } else {
+                                h
+                            }
                         })
                         .collect()
                 })
@@ -159,7 +167,8 @@ pub fn levenberg_marquardt(
                 continue;
             };
 
-            let trial: Vec<f64> = p.iter().zip(&step).map(|(p, s)| p + s).collect();
+            let trial: Vec<f64> =
+                p.iter().zip(&step).map(|(p, s)| p + s).collect();
             let trial_r = residuals(&trial);
 
             if cost(&trial_r).is_finite() && cost(&trial_r) < cost(&r) {

@@ -104,10 +104,13 @@ impl Emulsion {
 
         let densitometer = Densitometer::parse(
             library,
-            meta.curves.densitometry.as_deref().unwrap_or(match meta.kind {
-                Kind::Negative | Kind::Intermediate => "status_m",
-                Kind::PrintFilm | Kind::Paper => "status_a",
-            }),
+            meta.curves
+                .densitometry
+                .as_deref()
+                .unwrap_or(match meta.kind {
+                    Kind::Negative | Kind::Intermediate => "status_m",
+                    Kind::PrintFilm | Kind::Paper => "status_a",
+                }),
         )?;
 
         let (dmin, dyes) = dye_set(library, stock)?;
@@ -138,7 +141,9 @@ impl Emulsion {
 
     /// Dye amounts developed by per-record log10 exposures.
     pub fn develop(&self, log_exposure: Vec3) -> Vec3 {
-        std::array::from_fn(|k| self.curves[k].eval(log_exposure[k], Edge::Hold))
+        std::array::from_fn(|k| {
+            self.curves[k].eval(log_exposure[k], Edge::Hold)
+        })
     }
 
     /// Spectral density of the material holding these dye amounts.
@@ -233,11 +238,9 @@ fn dye_set(
     // No per-dye curves: borrow shapes from a donor
     // ----------------------------------------------------------------
 
-    let donor_id = stock
-        .model
-        .dye_donor
-        .as_deref()
-        .ok_or_else(|| missing("no per-dye curves and no dye_donor in model.toml"))?;
+    let donor_id = stock.model.dye_donor.as_deref().ok_or_else(|| {
+        missing("no per-dye curves and no dye_donor in model.toml")
+    })?;
     let midscale = stock
         .midscale
         .as_ref()
@@ -254,7 +257,10 @@ fn dye_set(
     let plotted = stock.midscale.as_ref().unwrap();
     let (lo, hi) = (plotted.lo(), plotted.hi());
 
-    Ok((dmin, fit_to_midscale(&donor_dyes, &(midscale - dmin), lo, hi)))
+    Ok((
+        dmin,
+        fit_to_midscale(&donor_dyes, &(midscale - dmin), lo, hi),
+    ))
 }
 
 /// Scale three donor dye shapes to best explain `target` (a midscale

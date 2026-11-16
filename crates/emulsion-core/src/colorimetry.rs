@@ -133,8 +133,9 @@ fn daylight(library: &Library, kelvin: f64) -> Result<Spectrum, Error> {
     let m2 = (0.0300 - 31.4424 * x + 30.0717 * y) / m;
 
     let table = library.reference("cie_daylight_components.csv")?;
-    let [s0, s1, s2] =
-        table.curves(["s0", "s1", "s2"])?.map(|c| c.spectrum(Edge::Hold));
+    let [s0, s1, s2] = table
+        .curves(["s0", "s1", "s2"])?
+        .map(|c| c.spectrum(Edge::Hold));
 
     Ok(s0 + s1 * m1 + s2 * m2)
 }
@@ -263,7 +264,11 @@ const SPACES: &[(&str, [[f64; 2]; 3], [f64; 2], Encoding)] = &[
     ),
     (
         "prophoto",
-        [[0.734699, 0.265301], [0.159597, 0.840403], [0.036598, 0.000105]],
+        [
+            [0.734699, 0.265301],
+            [0.159597, 0.840403],
+            [0.036598, 0.000105],
+        ],
         D50,
         Encoding::Gamma(1.8),
     ),
@@ -322,8 +327,9 @@ impl RgbSpace {
             std::array::from_fn(|i| std::array::from_fn(|j| columns[j][i]));
         let scale = mul_vec(&inverse(&unscaled), white);
 
-        let to_xyz: Mat3 =
-            std::array::from_fn(|i| std::array::from_fn(|j| unscaled[i][j] * scale[j]));
+        let to_xyz: Mat3 = std::array::from_fn(|i| {
+            std::array::from_fn(|j| unscaled[i][j] * scale[j])
+        });
 
         Self {
             name,
@@ -378,12 +384,16 @@ mod tests {
         assert!(close(srgb.to_xyz[0][0], 0.4124, 1e-4));
         assert!(close(srgb.to_xyz[1][1], 0.7152, 1e-4));
         assert!(close(srgb.to_xyz[2][2], 0.9505, 1e-4));
-        assert_eq!(RgbSpace::parse("linear-srgb").unwrap().encoding, Encoding::Linear);
+        assert_eq!(
+            RgbSpace::parse("linear-srgb").unwrap().encoding,
+            Encoding::Linear
+        );
     }
 
     #[test]
     fn transfer_round_trips() {
-        for encoding in [Encoding::Srgb, Encoding::Gamma(2.4), Encoding::Linear] {
+        for encoding in [Encoding::Srgb, Encoding::Gamma(2.4), Encoding::Linear]
+        {
             for v in [0.0, 0.001, 0.18, 0.5, 1.0] {
                 assert!(close(encoding.decode(encoding.encode(v)), v, 1e-12));
             }
