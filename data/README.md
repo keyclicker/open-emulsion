@@ -35,7 +35,9 @@ data/
   - `cycles_per_mm`: log-uniform, 20 points per decade.
 - An empty cell means "not plotted there". Never extrapolate, never
   fill gaps.
-- 4 decimals.
+- 4 decimals for digitized curves. Standard tables keep the digits
+  they are published with (rounding would zero the tails of the
+  colour-matching functions).
 - Values are as published. No normalization, no smoothing, no
   re-scaling: the loader does that, the files stay comparable with
   the datasheet.
@@ -62,6 +64,13 @@ left out (`dmin`, `midscale`).
   its own relative exposure axis; these curves tie it to density.
 - Curves drawn apart "to avoid overlapping" (Fuji print films) stay
   as drawn; `[curves].plotted_offset = { r, g, b }` says by how much.
+- `[mtf].kind = "ctf"` marks a square-wave response (Fuji's
+  motion-picture sheets); without it the curve is a sine-wave MTF.
+- Extra columns and files a sheet happens to offer are kept and
+  ignored by the loader: Fuji's fourth-layer sensitivity (`c4`),
+  Portra 800's pushed curves (`curves_push1.csv`).
+- A folder is used by the pipeline once it has `stock.toml`,
+  `curves.csv`, `sensitivity.csv` and `dye_density.csv`.
 
 ## `stock.toml`
 
@@ -120,7 +129,12 @@ definition = "..."            # measurement conditions, as published
 
 - Every per-curve table carries `figure` and `digitized`, plus `notes`
   for anything a reader of the CSV must know (clipped axis, merged
-  curves, low source resolution).
+  curves, low source resolution). A curve read from another revision
+  than `[source]` names it: `source = { publication, date, url,
+  sha256 }`.
+- What else a sheet states is transcribed in tables of its own:
+  `[normal_exposure]` (Kodak's gray-card densities), `[lad]`,
+  `[printing]`, `[exposure]`.
 - Leave out what the datasheet doesn't give. List it under
   `missing = ["mtf", ...]` at top level.
 - Statements copied from the datasheet (definitions, conditions) are

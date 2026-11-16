@@ -14,7 +14,21 @@ tuned by eye.
 | `crates/emulsion-cli`  | `emulsion` binary                            |
 | `data/`                | measurements; schema in `data/README.md`     |
 | `tools/digitize/`      | datasheet → CSV (Python, run with `uv`)      |
-| `docs/papers/`         | research reports (Markdown)                  |
+| `tools/reference/`     | standards → `data/reference`                 |
+| `tools/model/`         | the rules that write `model.toml`            |
+| `tools/figures/`       | figures of the research notes                |
+| `docs/papers/`         | research notes (Markdown)                    |
+
+## Where things are decided
+
+- A stock's numbers: its datasheet, transcribed in `stock.toml` and
+  the CSVs next to it.
+- What the datasheet does not say: `tools/model/generate.py`, one
+  rule per gap, written out as `model.toml`.
+- What the pipeline computes: `emulsion_core::plan` (a recipe
+  resolved into tables) and `emulsion_core::render` (the tables
+  executed). The GPU mirrors `render` and nothing else.
+- Why: `docs/papers`.
 
 ## Rules
 
@@ -29,4 +43,7 @@ tuned by eye.
   `~/tmp/open-emulsion/sources/`. Scratch goes to `~/tmp/open-emulsion/`.
 - Work lands on `main`. No PRs here.
 - The CPU reference in `emulsion-core` is the specification. The GPU
-  path is tested against it.
+  path is tested against it: change `render.rs`, then the shader,
+  then run `cargo test -p emulsion-gpu`.
+- After a change to `data/` or the model, rerun the experiments and
+  the figures (`docs/papers/README.md`): the notes quote them.

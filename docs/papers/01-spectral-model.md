@@ -106,9 +106,14 @@ preference:
    processed color negative" should read a stated red density on a
    gray card (0.77–0.87 for Portra 400). Reading that back through
    the red curve gives the exposure.
-3. `H = 10 / S` lux-seconds for a film of speed `S`. Rule 2 lands
-   within 0.05 log H of this for every Kodak still stock, which is
-   the justification for using it on Fuji's.
+3. From the curves' own speed point. ISO 5800 reads a film's speed
+   off its curves (0.15 above each minimum, `S = √2 / H_m`), and a
+   meter set to `S` gives a gray card `10 / S` lux-seconds: together,
+   mid gray sits `10/√2` above the speed-point exposure, whatever the
+   units of the axis. Rule 2 agrees with this within 0.05 log H on
+   current Kodak stocks. It is used instead of `10 / S` with the
+   speed on the box because several Fuji sheets have exposure axes
+   that are off by stops ([note 5](05-validation.md)).
 
 ## 3. From density curves to dye amounts
 
@@ -148,7 +153,14 @@ midscale − D_min = 0.74·cyan + 0.70·magenta + 0.77·yellow
 ```
 
 fits the Vision3 500T sheet with an rms residual of 0.004 D over
-400–790 nm, the thickness of a plotted line. So `ε` above are net
+400–790 nm, the thickness of a plotted line.
+
+![The published dyes sum to the published neutral](figures/unmixing_5219.png)
+
+*Vision3 500T: published dye curves at their fitted amounts, their
+sum over D-min, and the published midscale neutral (circles). Below,
+the residual.*
+ So `ε` above are net
 spectra, `D_min` holds the full mask, and the model is linear in dye
 amounts with no further assumption. (This is Hanson's 1952
 description of integral masking, read off a 2015 datasheet.)
@@ -263,6 +275,17 @@ it into display values:
 A print film timed to LAD puts mid gray near 10 % of white, where the
 ACES output transforms also put it: dark, and right for a dark
 surround.
+
+![Tone curves of eight looks](figures/tone_curves.png)
+
+*Gray scales through eight looks. Print films share a long shoulder
+and a black set by flare; paper is brighter and reaches white three
+stops over gray; an inverted scan follows the scene until the film's
+toe.*
+
+![ColorChecker through four looks](figures/colorchecker_looks.png)
+
+*Each patch: the scene above the diagonal, the look below.*
 
 ## What is not modelled
 

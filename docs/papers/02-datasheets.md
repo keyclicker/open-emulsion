@@ -61,6 +61,12 @@ extrapolation. The loader does that, and says how
 
 Only Kodak's motion-picture sheets describe a negative completely.
 
+![Vision3 250D as loaded](figures/stock_kodak_vision3_250d_5207.png)
+
+*One stock as the engine holds it: sensitivities, dye spectra and
+D-min, published curves against the unmixed dye amounts, and the MTF
+with its fit.*
+
 ## 3. What was found in them
 
 - **Vision3 dye curves are net of the mask.** The magenta curve is
