@@ -24,16 +24,16 @@ uv run python verify.py
 | `cameras.py`        | ASWF `rawtoaces-data`                 | `camera_*`                         |
 | `kodak_wratten.py`  | Kodak Wratten 2 data sheets (plots)   | `filter_wratten_*`                 |
 
-- Sources are cached in `~/tmp/open-emulsion/sources/reference/`
-  (`OE_SCRATCH` moves the root) and never committed. Delete a file
-  there to download it again.
+- Sources are cached in `.sources/reference/` (git-ignored;
+  `OE_SOURCES` moves `.sources`). Delete a file there to download it
+  again.
 - A generator that has a second carrier compares the two as it runs
   and fails on a difference. `verify.py` checks the result: index
   against files and cached sources, then the physics (white points,
   peaks, one table rebuilt from another).
 - `kodak_wratten.py` reads curves off vector plots with
   `tools/digitize` and writes an overlay per sheet to
-  `~/tmp/open-emulsion/qa/reference/`. Look at them after a change:
+  `.scratch/qa/reference/`. Look at them after a change:
   the dots must sit on the curves.
 - Number formats are set in `common.py`: published decimals are kept
   digit for digit, only digitized curves are rounded to 4 decimals.

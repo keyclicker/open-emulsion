@@ -10,12 +10,12 @@ cargo run -p emulsion-core --example experiments
 
 1. `crates/emulsion-core/examples/experiments.rs` runs every
    experiment (one function each) on the data compiled into the
-   crate and writes plain CSV tables to
-   `~/tmp/open-emulsion/experiments/`.
+   crate and writes plain CSV tables to `.scratch/experiments/`
+   (git-ignored).
 2. `plot.py` reads those tables and writes
    `docs/papers/figures/*.png`, one function per figure.
 
-- `OE_SCRATCH` moves `~/tmp/open-emulsion` for both. A directory
+- `OE_SCRATCH` moves `.scratch` for both. A directory
   given as argument wins: `... --example experiments -- <dir>`,
   `plot.py <dir>`.
 - The tables are scratch and not committed; the figures are. Rerun

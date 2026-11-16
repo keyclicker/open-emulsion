@@ -8,10 +8,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 
-# Source PDFs, QA overlays, check runs. `OE_SCRATCH` moves it
-SCRATCH = Path(
-    os.environ.get("OE_SCRATCH", "~/tmp/open-emulsion")
-).expanduser()
+# Downloaded datasheets and standards: git-ignored. `OE_SOURCES`
+# moves it
+SOURCES = Path(os.environ.get("OE_SOURCES", REPO / ".sources")).expanduser()
+
+# QA overlays, check runs: git-ignored. `OE_SCRATCH` moves it
+SCRATCH = Path(os.environ.get("OE_SCRATCH", REPO / ".scratch")).expanduser()
 
 # Root the CSVs are written under. `OE_DATA` moves it: `check.py`
 # reruns the recipes into a scratch copy and compares
@@ -19,8 +21,8 @@ DATA = Path(os.environ.get("OE_DATA", REPO / "data")).expanduser()
 
 
 def source(name: str) -> Path:
-    """Path of a source PDF: `<scratch>/sources/<name>`."""
-    return SCRATCH / "sources" / name
+    """Path of a source PDF: `.sources/<name>`."""
+    return SOURCES / name
 
 
 def stock_dir(stock_id: str) -> Path:

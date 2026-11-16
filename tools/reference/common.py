@@ -25,8 +25,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "data" / "reference"
 
-SCRATCH = Path(os.environ.get("OE_SCRATCH", "~/tmp/open-emulsion")).expanduser()
-SOURCES = SCRATCH / "sources" / "reference"
+# Downloads, git-ignored: `.sources/reference`. `OE_SOURCES` moves
+# the root, as for `tools/digitize`
+SOURCES = (
+    Path(os.environ.get("OE_SOURCES", REPO / ".sources")).expanduser()
+    / "reference"
+)
 
 # kodak.com and cie.co.at refuse urllib's default agent
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) open-emulsion-tools"

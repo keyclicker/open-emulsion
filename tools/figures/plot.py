@@ -3,8 +3,8 @@
     cargo run -p emulsion-core --example experiments
     cd tools/figures && uv run python plot.py
 
-Reads `~/tmp/open-emulsion/experiments/*.csv` (`OE_SCRATCH` moves
-`~/tmp/open-emulsion`; a directory given as argument wins) and writes
+Reads `.scratch/experiments/*.csv` (`OE_SCRATCH` moves `.scratch`; a
+directory given as argument wins) and writes
 `docs/papers/figures/*.png`. One function per figure.
 
 All figures share one style: white background, one font size, thin
@@ -31,7 +31,7 @@ from matplotlib.path import Path as Path2D
 from PIL import Image
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path(os.environ.get("OE_SCRATCH", "~/tmp/open-emulsion")).expanduser()
+SCRATCH = Path(os.environ.get("OE_SCRATCH", REPO / ".scratch")).expanduser()
 OUT = REPO / "docs" / "papers" / "figures"
 
 # ---------------------------------------------------------------------

@@ -17,12 +17,13 @@ uv run python check.py                     # all recipes, compared
 - `stocks/<id>.py`: one recipe per stock. It names the source PDF,
   calibrates each figure's axes from its tick marks and maps drawings
   to curves. `stocks/kodak_portra_400.py` is the model.
-- PDFs live in `~/tmp/open-emulsion/sources/`, flat:
-  `source("e4050_portra_400.pdf")`. They are not committed;
+- PDFs live in `.sources/` at the repository root, flat:
+  `source("e4050_portra_400.pdf")`. The folder is git-ignored;
   `stock.toml` records the URL and sha256 (`sha256(path)`).
-  `OE_SCRATCH` moves `~/tmp/open-emulsion`.
-- QA: every figure writes an overlay PNG to
-  `~/tmp/open-emulsion/qa/<id>/` and prints its tick residuals and
+  `OE_SOURCES` moves it.
+- QA: every figure writes an overlay PNG to `.scratch/qa/<id>/`
+  (git-ignored; `OE_SCRATCH` moves `.scratch`) and prints its tick
+  residuals and
   column extents. Look at the PNG. Dots off the curve mean a wrong
   axis; a dot in the wrong colour means a wrong label (text order in
   a PDF is not reading order). Dots are discs in the column's colour
@@ -77,10 +78,10 @@ uv run python check.py                     # all recipes, compared
 ## check
 
 `check.py` reruns every recipe (and `tools/reference/kodak_wratten.py`,
-which uses this library) into `~/tmp/open-emulsion/check/` and
+which uses this library) into `.scratch/check/` and
 compares each CSV with `data/`, byte for byte. It never writes
 `data/`: recipes obey `OE_DATA`, which moves the output root.
 
 Run it after any change to the library. A refactor must report every
 CSV identical; a changed number is a decision to make, not a side
-effect. Logs of the run are in `~/tmp/open-emulsion/check/logs/`.
+effect. Logs of the run are in `.scratch/check/logs/`.

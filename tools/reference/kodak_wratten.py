@@ -13,7 +13,7 @@ with `tools/digitize`, in two ways:
   the middle of each dash is sampled every 2 nm and the gaps between
   dashes are bridged linearly.
 
-Every sheet writes an overlay PNG to `~/tmp/open-emulsion/qa/reference/`.
+Every sheet writes an overlay PNG to `.scratch/qa/reference/`.
 Look at it: the dots must sit on the curves.
 """
 

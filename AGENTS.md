@@ -39,8 +39,12 @@ tuned by eye.
   sha256 of the file it came from).
 - Do not copy data or code from GPL projects (e.g. `agx-emulsion`).
   Reading them for ideas and cross-checking numbers is fine.
-- Source PDFs are not committed: they live in
-  `~/tmp/open-emulsion/sources/`. Scratch goes to `~/tmp/open-emulsion/`.
+- Source documents (datasheets, standards) are not committed: they
+  live in `.sources/`. Scratch (QA overlays, check runs, experiment
+  tables, test images, notes) goes to `.scratch/`. Both are
+  git-ignored, in the repository root: not `~/tmp`, not `/tmp`.
+- `.scratch/README.md`, where a checkout has one, maps the scratch
+  and lists the open threads. Read it first; keep it current.
 - Work lands on `main`. No PRs here.
 - The CPU reference in `emulsion-core` is the specification. The GPU
   path is tested against it: change `render.rs`, then the shader,

@@ -35,8 +35,8 @@ Modules:
 """
 
 from .axes import HAND_DRAWN, PLOTTED, Axis, camera_stops
-from .paths import (DATA, REPO, SCRATCH, qa_dir, reference_dir, sha256,
-                    source, stock_dir)
+from .paths import (DATA, REPO, SCRATCH, SOURCES, qa_dir, reference_dir,
+                    sha256, source, stock_dir)
 from .plot import PALETTE, Plot
 from .raster import HUES, RasterFigure
 from .table import Table, write_csv
@@ -50,6 +50,7 @@ __all__ = [
     "PLOTTED",
     "REPO",
     "SCRATCH",
+    "SOURCES",
     "Axis",
     "Figure",
     "Page",

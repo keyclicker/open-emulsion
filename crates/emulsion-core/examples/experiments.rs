@@ -2,8 +2,8 @@
 //! `cargo run -p emulsion-core --example experiments [-- <dir>]`.
 //!
 //! Every experiment is one function that writes plain CSV tables into
-//! `<dir>` (default `~/tmp/open-emulsion/experiments/`; `OE_SCRATCH`
-//! moves `~/tmp/open-emulsion`, as for the Python tools).
+//! `<dir>` (default `.scratch/experiments/` in the repository;
+//! `OE_SCRATCH` moves `.scratch`, as for the Python tools).
 //! `tools/figures/plot.py` draws them.
 //!
 //! Nothing here tunes the model. The numbers are what the tree
@@ -13,7 +13,7 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use emulsion_core::chart::colorchecker;
 use emulsion_core::colorimetry::{
@@ -78,13 +78,12 @@ fn main() {
     bench.save_skipped();
 }
 
-/// `experiments/` in the project's scratch: `$OE_SCRATCH`, or
-/// `~/tmp/open-emulsion`.
+/// `experiments/` in the project's scratch: `$OE_SCRATCH`, or the
+/// repository's git-ignored `.scratch`.
 fn default_dir() -> PathBuf {
     let scratch = std::env::var("OE_SCRATCH").map(PathBuf::from);
     let scratch = scratch.unwrap_or_else(|_| {
-        let home = std::env::var("HOME").expect("HOME");
-        PathBuf::from(home).join("tmp/open-emulsion")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.scratch")
     });
 
     scratch.join("experiments")
