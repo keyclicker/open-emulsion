@@ -8,13 +8,12 @@ films, the same figures as in the later Gold 200 revisions.
 
 from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
 
-from stocks._helpers_kodak_still import reach_edges
-
 ID = "kodak_gold_100"
 PDF = source("e7022_gold_100_200_2007-02.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF, 3)
     out, qa = stock_dir(ID), qa_dir(ID)
 
@@ -32,14 +31,13 @@ def main() -> None:
     )
 
     # One drawing holds the three curves as subpaths, top to bottom
-    b, g, r = ([line] for line in fig.curve(10))
     table = fig.resample(
         {
-            "r": reach_edges(fig, r, -3.0, 1.0),
-            "g": reach_edges(fig, g, -3.0, 1.0),
-            "b": reach_edges(fig, b, -3.0, 1.0),
+            "r": fig.curve((10, 2)),
+            "g": fig.curve((10, 1)),
+            "b": fig.curve((10, 0)),
         },
-        step=0.02,
+        step=0.02, frame=(-3.0, 1.0),
     )
     write_csv(out / "curves.csv", "log_exposure", table)
     fig.overlay(qa / "curves.png", table)
@@ -84,13 +82,9 @@ def main() -> None:
 
     # The two curves are cut into three drawings; the middle one
     # carries the end of the upper curve and the start of the lower
-    upper, (upper_end, lower), lower_end = (fig.curve(i) for i in (91, 92, 93))
     table = fig.resample(
-        {
-            "dmin": reach_edges(fig, [lower, *lower_end], 400, 700),
-            "midscale": reach_edges(fig, [*upper, upper_end], 400, 700),
-        },
-        step=2,
+        {"dmin": fig.curve((92, 1), 93), "midscale": fig.curve(91, (92, 0))},
+        step=2, frame=(400, 700),
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)
     fig.overlay(qa / "dye_density.png", table)

@@ -6,15 +6,15 @@ figures on page 1, all text outlined, tick values read from the
 rendered page.
 """
 
-from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
-
-from stocks._helpers_print import fit_traced
+from digitize import (HAND_DRAWN, Axis, Figure, Page, qa_dir, source,
+                      stock_dir, write_csv)
 
 ID = "fuji_fujicolor_positive_3510"
 PDF = source("fuji_kb-301e_f-cp_3510.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF, 0)
     out, qa = stock_dir(ID), qa_dir(ID)
 
@@ -56,8 +56,7 @@ def main() -> None:
                     (421.14, 3.0)]),
     )
     table = fig.resample(
-        {"r": fig.curve(104, 106), "g": fig.curve(105),
-         "b": fig.curve(103)},
+        {"r": fig.curve(104, 106), "g": fig.curve(105), "b": fig.curve(103)},
         step=2,
     )
     write_csv(out / "sensitivity.csv", "wavelength_nm", table)
@@ -75,8 +74,12 @@ def main() -> None:
                     (120.01, 1.5), (60.31, 2.0)]),
     )
     table = fig.resample(
-        {"cyan": fig.curve(97), "magenta": fig.curve(98),
-         "yellow": fig.curve(96), "midscale": fig.curve(95)},
+        {
+            "cyan": fig.curve(97),
+            "magenta": fig.curve(98),
+            "yellow": fig.curve(96),
+            "midscale": fig.curve(95),
+        },
         step=2,
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)
@@ -90,18 +93,13 @@ def main() -> None:
 
     fig = Figure(
         page,
-        x=fit_traced(
-            [(52.65, 1), (83.29, 2), (121.02, 5), (151.66, 10),
-             (179.42, 20), (197.03, 30), (209.70, 40), (219.89, 50),
-             (250.17, 100)],
-            log=True,
-        ),
-        y=fit_traced(
-            [(381.89, 100), (386.88, 90), (393.37, 80), (398.44, 70),
-             (404.86, 60), (413.64, 50), (422.69, 40), (435.46, 30),
-             (453.40, 20), (482.83, 10)],
-            log=True,
-        ),
+        x=Axis.fit([(52.65, 1), (83.29, 2), (121.02, 5), (151.66, 10),
+                    (179.42, 20), (197.03, 30), (209.70, 40), (219.89, 50),
+                    (250.17, 100)], log=True, tolerance=HAND_DRAWN),
+        y=Axis.fit([(381.89, 100), (386.88, 90), (393.37, 80), (398.44, 70),
+                    (404.86, 60), (413.64, 50), (422.69, 40), (435.46, 30),
+                    (453.40, 20), (482.83, 10)],
+                   log=True, tolerance=HAND_DRAWN),
     )
     table = fig.resample({"all": fig.curve(99)}, per_decade=20)
     write_csv(out / "mtf.csv", "cycles_per_mm", table)

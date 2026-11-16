@@ -6,13 +6,12 @@ same as in the 2016-02 revision.
 
 from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
 
-from stocks._helpers_kodak_still import reach_edges
-
 ID = "kodak_ektar_100"
 PDF = source("e4046_ektar_100_2025-01.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF, 3)
     out, qa = stock_dir(ID), qa_dir(ID)
 
@@ -68,11 +67,8 @@ def main() -> None:
                     (179.78, 1.5), (142.87, 2.0), (106.02, 2.5)]),
     )
     table = fig.resample(
-        {
-            "dmin": reach_edges(fig, fig.curve(68), 400, 700),
-            "midscale": reach_edges(fig, fig.curve(67), 400, 700),
-        },
-        step=2,
+        {"dmin": fig.curve(68), "midscale": fig.curve(67)},
+        step=2, frame=(400, 700),
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)
     fig.overlay(qa / "dye_density.png", table)

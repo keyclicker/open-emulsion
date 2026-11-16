@@ -11,6 +11,7 @@ PDF = source("e7020_ektacolor_edge.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     out, qa = stock_dir(ID), qa_dir(ID)
 
     # ----------------------------------------------------------------
@@ -29,8 +30,11 @@ def main() -> None:
                     (132.96, 3.0), (87.37, 4.0)]),
     )
     table = fig.resample(
-        {"r": fig.curve(*range(3, 18)), "g": fig.curve(*range(43, 55)),
-         "b": fig.curve(*range(30, 43))},
+        {
+            "r": fig.curve(*range(3, 18)),
+            "g": fig.curve(*range(43, 55)),
+            "b": fig.curve(*range(30, 43)),
+        },
         step=0.02,
     )
     write_csv(out / "curves.csv", "log_exposure", table)
@@ -49,8 +53,11 @@ def main() -> None:
                     (404.37, 1.5), (367.54, 2.0), (330.67, 2.5)]),
     )
     table = fig.resample(
-        {"cyan": fig.curve(70), "magenta": fig.curve(71),
-         "yellow": fig.curve(72)},
+        {
+            "cyan": fig.curve(70),
+            "magenta": fig.curve(71),
+            "yellow": fig.curve(72),
+        },
         step=2,
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)

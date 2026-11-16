@@ -6,9 +6,8 @@ MTF on page 3, granularity, sensitometry and spectral sensitivity on
 page 4, dye density on page 5.
 """
 
-from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
-
-from stocks._helpers_kodak_cine import camera_stops, scaled
+from digitize import (Axis, Figure, Page, camera_stops, qa_dir, source,
+                      stock_dir, write_csv)
 
 ID = "kodak_vision3_50d_5203"
 PDF = source(
@@ -17,6 +16,7 @@ PDF = source(
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     out, qa = stock_dir(ID), qa_dir(ID)
 
     # ----------------------------------------------------------------
@@ -94,14 +94,13 @@ def main() -> None:
                     (306.60, 0.004), (300.97, 0.005), (296.38, 0.006),
                     (292.49, 0.007), (289.13, 0.008), (286.16, 0.009),
                     (283.51, 0.01), (266.04, 0.02), (255.82, 0.03),
-                    (248.57, 0.04), (242.94, 0.05), (225.48, 0.10)],
-                   log=True),
+                    (248.57, 0.04), (242.94, 0.05), (225.48, 0.10)], log=True),
     )
     table = fig.resample(
         {"r": fig.curve(46), "g": fig.curve(47), "b": fig.curve(48)},
         step=0.02,
     )
-    write_csv(out / "granularity.csv", "log_exposure", scaled(table, 1000))
+    write_csv(out / "granularity.csv", "log_exposure", table.scaled(1000))
     fig.overlay(qa / "granularity.png", table)
 
     fig = Figure(

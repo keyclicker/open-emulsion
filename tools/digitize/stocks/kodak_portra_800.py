@@ -7,13 +7,12 @@ characteristic curves for push 1 (EI 1600) and push 2 (EI 3200).
 
 from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
 
-from stocks._helpers_kodak_still import reach_edges
-
 ID = "kodak_portra_800"
 PDF = source("e4040_portra_800_2025-01.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF, 3)
     out, qa = stock_dir(ID), qa_dir(ID)
 
@@ -102,11 +101,8 @@ def main() -> None:
                     (175.49, 1.5), (138.63, 2.0), (101.77, 2.5)]),
     )
     table = fig.resample(
-        {
-            "dmin": reach_edges(fig, fig.curve(33), 400, 700),
-            "midscale": reach_edges(fig, fig.curve(34), 400, 700),
-        },
-        step=2,
+        {"dmin": fig.curve(33), "midscale": fig.curve(34)},
+        step=2, frame=(400, 700),
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)
     fig.overlay(qa / "dye_density.png", table)

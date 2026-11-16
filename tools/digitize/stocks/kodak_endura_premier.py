@@ -11,6 +11,7 @@ PDF = source("e4070_endura_premier.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     out, qa = stock_dir(ID), qa_dir(ID)
 
     # ----------------------------------------------------------------
@@ -68,8 +69,11 @@ def main() -> None:
                     (124.30, 1.5), (87.47, 2.0), (50.60, 2.5)]),
     )
     table = fig.resample(
-        {"cyan": fig.curve(15), "magenta": fig.curve(16),
-         "yellow": fig.curve(17)},
+        {
+            "cyan": fig.curve(15),
+            "magenta": fig.curve(16),
+            "yellow": fig.curve(17),
+        },
         step=2,
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)

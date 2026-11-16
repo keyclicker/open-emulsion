@@ -15,9 +15,6 @@ import numpy as np
 from digitize import (Axis, Figure, Page, RasterFigure, qa_dir, source,
                       stock_dir, write_csv)
 
-from stocks._helpers_print import (colour_masks, embedded_image, fit_traced,
-                                   foreign_ink, overlay_dark, trace_mask)
-
 ID = "fuji_crystal_archive_dpii"
 PDF_2022 = source("fuji_af3-0212e5_crystal_archive_dpii.pdf")
 PDF_2005 = source("fuji_af3-212e_2005_crystal_archive_dpii.pdf")
@@ -27,8 +24,9 @@ DYE_CHART_XREF = 41
 
 
 def main() -> None:
-    out, qa = stock_dir(ID), qa_dir(ID)
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF_2005, 3)
+    out, qa = stock_dir(ID), qa_dir(ID)
 
     # ----------------------------------------------------------------
     # Characteristic curves (2005): relative log H vs Status A
@@ -49,8 +47,11 @@ def main() -> None:
                     (415.51, 3.0), (392.84, 3.5), (370.18, 4.0)]),
     )
     table = fig.resample(
-        {"r": fig.curve(21, clip_x=(0.9, 3.1)), "g": fig.curve(20),
-         "b": fig.curve(19)},
+        {
+            "r": fig.curve(21, clip_x=(0.9, 3.1)),
+            "g": fig.curve(20),
+            "b": fig.curve(19),
+        },
         step=0.02,
     )
 
@@ -72,12 +73,18 @@ def main() -> None:
 
     fig = Figure(
         page,
-        x=fit_traced([(346.94, 400), (404.55, 500), (461.89, 600),
-                      (518.68, 700)]),
+        x=Axis.fit([(346.94, 400), (404.55, 500), (461.89, 600),
+                    (518.68, 700)]),
         y=Axis.fit([(493.73, 0.0), (437.36, 1.0), (381.00, 2.0)]),
     )
-    blue, green, red = fig.curve(31)
-    table = fig.resample({"r": [red], "g": [green], "b": [blue]}, step=2)
+    table = fig.resample(
+        {
+            "r": fig.curve((31, 2)),
+            "g": fig.curve((31, 1)),
+            "b": fig.curve((31, 0)),
+        },
+        step=2,
+    )
     write_csv(out / "sensitivity.csv", "wavelength_nm", table)
     fig.overlay(qa / "sensitivity.png", table)
 
@@ -89,24 +96,25 @@ def main() -> None:
     # beyond 650 nm and stops there.
     # ----------------------------------------------------------------
 
-    image = embedded_image(Page(PDF_2022, 3), DYE_CHART_XREF)
-    raster = RasterFigure(
-        image,
+    fig = RasterFigure(
+        Page(PDF_2022, 3).image(DYE_CHART_XREF),
         x=Axis.fit([(53.5, 400), (227.5, 500), (401.5, 600), (575.5, 700),
                     (662.5, 750)]),
         y=Axis.fit([(442.5, 0.0), (284.5, 0.5), (126.5, 1.0)]),
     )
-    masks = colour_masks(image, ("cyan", "magenta", "yellow"))
-    box = (54, 66, 662, 442)  # inside the frame, above the axis line
 
-    curves = {
-        name: trace_mask(mask, foreign_ink(image, name), box, bridge=24)
-        for name, mask in masks.items()
-    }
-
-    table = raster.resample(curves, step=2)
+    # Inside the frame, above the axis line
+    box = (54, 66, 662, 442)
+    table = fig.resample(
+        {
+            "cyan": fig.trace_hue("cyan", box, bridge=24),
+            "magenta": fig.trace_hue("magenta", box, bridge=24),
+            "yellow": fig.trace_hue("yellow", box, bridge=24),
+        },
+        step=2,
+    )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)
-    overlay_dark(raster, qa / "dye_density.png", table)
+    fig.overlay(qa / "dye_density.png", table)
 
 
 if __name__ == "__main__":

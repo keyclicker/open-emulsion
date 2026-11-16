@@ -5,15 +5,15 @@ An Illustrator brochure: all four figures are vector art on page 1,
 all text is outlined, so tick values are read from the rendered page.
 """
 
-from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
-
-from stocks._helpers_print import fit_traced
+from digitize import (HAND_DRAWN, Axis, Figure, Page, qa_dir, source,
+                      stock_dir, write_csv)
 
 ID = "fuji_eterna_cp_3513di"
 PDF = source("fuji_kb-505e_eterna_cp_3513di.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF, 0)
     out, qa = stock_dir(ID), qa_dir(ID)
 
@@ -55,8 +55,11 @@ def main() -> None:
                     (438.90, 3.0)]),
     )
     table = fig.resample(
-        {"r": fig.curve(1155, 1157), "g": fig.curve(1156),
-         "b": fig.curve(1154)},
+        {
+            "r": fig.curve(1155, 1157),
+            "g": fig.curve(1156),
+            "b": fig.curve(1154),
+        },
         step=2,
     )
     write_csv(out / "sensitivity.csv", "wavelength_nm", table)
@@ -74,8 +77,12 @@ def main() -> None:
                     (158.66, 1.5), (104.07, 2.0)]),
     )
     table = fig.resample(
-        {"cyan": fig.curve(1368), "magenta": fig.curve(1369),
-         "yellow": fig.curve(1367), "midscale": fig.curve(1366)},
+        {
+            "cyan": fig.curve(1368),
+            "magenta": fig.curve(1369),
+            "yellow": fig.curve(1367),
+            "midscale": fig.curve(1366),
+        },
         step=2,
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)
@@ -89,18 +96,13 @@ def main() -> None:
 
     fig = Figure(
         page,
-        x=fit_traced(
-            [(70.48, 1), (96.74, 2), (129.10, 5), (155.38, 10),
-             (179.18, 20), (194.29, 30), (205.16, 40), (213.90, 50),
-             (239.87, 100)],
-            log=True,
-        ),
-        y=fit_traced(
-            [(443.63, 100), (447.91, 90), (452.65, 80), (457.82, 70),
-             (463.33, 60), (470.87, 50), (478.62, 40), (489.58, 30),
-             (504.96, 20), (530.20, 10)],
-            log=True,
-        ),
+        x=Axis.fit([(70.48, 1), (96.74, 2), (129.10, 5), (155.38, 10),
+                    (179.18, 20), (194.29, 30), (205.16, 40), (213.90, 50),
+                    (239.87, 100)], log=True, tolerance=HAND_DRAWN),
+        y=Axis.fit([(443.63, 100), (447.91, 90), (452.65, 80), (457.82, 70),
+                    (463.33, 60), (470.87, 50), (478.62, 40), (489.58, 30),
+                    (504.96, 20), (530.20, 10)],
+                   log=True, tolerance=HAND_DRAWN),
     )
     table = fig.resample({"all": fig.curve(1380)}, per_decade=20)
     write_csv(out / "mtf.csv", "cycles_per_mm", table)

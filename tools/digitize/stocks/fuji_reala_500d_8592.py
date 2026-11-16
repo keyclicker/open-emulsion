@@ -6,9 +6,8 @@ Other figures: the one-page curve sheet `Reala500D_curve.pdf` (2005),
 vector, outlined text read from the rendered page.
 """
 
-from digitize import Figure, Page, qa_dir, source, stock_dir, write_csv
-
-from stocks._helpers_fuji_neg import fit_axis, report
+from digitize import (HAND_DRAWN, Axis, Figure, Page, qa_dir, source,
+                      stock_dir, write_csv)
 
 ID = "fuji_reala_500d_8592"
 MANUAL = source("fuji_motion_picture_film_manual_2011.pdf")
@@ -16,6 +15,7 @@ SHEET = source("fuji_reala500d_curve.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     out, qa = stock_dir(ID), qa_dir(ID)
 
     # ----------------------------------------------------------------
@@ -26,13 +26,13 @@ def main() -> None:
 
     fig = Figure(
         Page(MANUAL, 23),
-        x=fit_axis([(265.02, -4.0), (284.32, -3.5), (303.61, -3.0),
+        x=Axis.fit([(265.02, -4.0), (284.32, -3.5), (303.61, -3.0),
                     (322.91, -2.5), (342.21, -2.0), (361.51, -1.5),
                     (380.80, -1.0), (400.10, -0.5), (419.40, 0.0),
-                    (438.76, 0.5)], name="curves.x"),
-        y=fit_axis([(207.69, 0.0), (186.89, 0.5), (166.09, 1.0),
+                    (438.76, 0.5)]),
+        y=Axis.fit([(207.69, 0.0), (186.89, 0.5), (166.09, 1.0),
                     (145.29, 1.5), (124.49, 2.0), (103.69, 2.5),
-                    (82.89, 3.0)], name="curves.y"),
+                    (82.89, 3.0)]),
     )
     table = fig.resample(
         {"r": fig.curve(5), "g": fig.curve(4), "b": fig.curve(3)},
@@ -40,7 +40,6 @@ def main() -> None:
     )
     write_csv(out / "curves.csv", "log_exposure", table)
     fig.overlay(qa / "curves.png", table)
-    report(table, "curves")
 
     page = Page(SHEET, 0)
 
@@ -51,20 +50,23 @@ def main() -> None:
 
     fig = Figure(
         page,
-        x=fit_axis([(342.27, 400), (375.93, 450), (411.06, 500),
+        x=Axis.fit([(342.27, 400), (375.93, 450), (411.06, 500),
                     (444.40, 550), (478.82, 600), (512.86, 650),
-                    (546.91, 700)], name="sensitivity.x"),
-        y=fit_axis([(512.81, 0.0), (469.69, 1.0), (426.19, 2.0),
-                    (382.69, 3.0)], name="sensitivity.y"),
+                    (546.91, 700)]),
+        y=Axis.fit([(512.81, 0.0), (469.69, 1.0), (426.19, 2.0),
+                    (382.69, 3.0)]),
     )
     table = fig.resample(
-        {"r": fig.curve(976), "g": fig.curve(975), "b": fig.curve(974),
-         "c4": fig.curve(977)},
+        {
+            "r": fig.curve(976),
+            "g": fig.curve(975),
+            "b": fig.curve(974),
+            "c4": fig.curve(977),
+        },
         step=2,
     )
     write_csv(out / "sensitivity.csv", "wavelength_nm", table)
     fig.overlay(qa / "sensitivity.png", table)
-    report(table, "sensitivity")
 
     # ----------------------------------------------------------------
     # Spectral density (sheet): only D-min (dotted) and midscale
@@ -72,10 +74,10 @@ def main() -> None:
 
     fig = Figure(
         page,
-        x=fit_axis([(51.68, 400), (114.13, 500), (175.32, 600),
-                    (235.86, 700)], name="dye_density.x"),
-        y=fit_axis([(306.94, 0.0), (247.03, 0.5), (187.12, 1.0),
-                    (127.21, 1.5), (67.30, 2.0)], name="dye_density.y"),
+        x=Axis.fit([(51.68, 400), (114.13, 500), (175.32, 600),
+                    (235.86, 700)]),
+        y=Axis.fit([(306.94, 0.0), (247.03, 0.5), (187.12, 1.0),
+                    (127.21, 1.5), (67.30, 2.0)]),
     )
     table = fig.resample(
         {"dmin": fig.curve(941), "midscale": fig.curve(940)},
@@ -83,7 +85,6 @@ def main() -> None:
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)
     fig.overlay(qa / "dye_density.png", table)
-    report(table, "dye_density")
 
     # ----------------------------------------------------------------
     # Contrast transfer function (sheet): log-log, cycles/mm vs
@@ -92,18 +93,18 @@ def main() -> None:
 
     fig = Figure(
         page,
-        x=fit_axis([(51.63, 1), (83.44, 2), (120.85, 5), (153.68, 10),
+        x=Axis.fit([(51.63, 1), (83.44, 2), (120.85, 5), (153.68, 10),
                     (180.63, 20), (197.86, 30), (211.12, 40),
-                    (221.72, 50), (251.32, 100)], log=True, name="mtf.x"),
-        y=fit_axis([(388.88, 100), (394.62, 90), (401.25, 80),
+                    (221.72, 50), (251.32, 100)],
+                   log=True, tolerance=HAND_DRAWN),
+        y=Axis.fit([(388.88, 100), (394.62, 90), (401.25, 80),
                     (405.67, 70), (411.85, 60), (421.13, 50),
                     (429.97, 40), (442.34, 30), (460.89, 20),
-                    (490.05, 10)], log=True, name="mtf.y"),
+                    (490.05, 10)], log=True, tolerance=HAND_DRAWN),
     )
     table = fig.resample({"all": fig.curve(970)}, per_decade=20)
     write_csv(out / "mtf.csv", "cycles_per_mm", table)
     fig.overlay(qa / "mtf.png", table)
-    report(table, "mtf")
 
 
 if __name__ == "__main__":

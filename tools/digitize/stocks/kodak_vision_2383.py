@@ -8,17 +8,17 @@ H-1-2383t revision of 2005-03, read here.
 Curves pages are 5 and 6 of the 2005 sheet (zero-based 4 and 5).
 """
 
-from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
-
-from stocks._helpers_kodak_cine import fit_axis, pieces, scaled
+from digitize import (HAND_DRAWN, Axis, Figure, Page, qa_dir, source,
+                      stock_dir, write_csv)
 
 ID = "kodak_vision_2383"
 PDF = source("h12383t_2005-03_nara.pdf")
 
 
 def main() -> None:
-    out, qa = stock_dir(ID), qa_dir(ID)
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF, 4)
+    out, qa = stock_dir(ID), qa_dir(ID)
 
     # ----------------------------------------------------------------
     # Sensitometric curves: log H (lux-seconds) vs Status A density
@@ -37,9 +37,9 @@ def main() -> None:
     # Drawing 4 holds R and the first part of G, drawing 5 the rest
     table = fig.resample(
         {
-            "r": pieces(page, (4, 0)),
-            "g": pieces(page, (4, 1), (5, 0)),
-            "b": pieces(page, (5, 1)),
+            "r": fig.curve((4, 0)),
+            "g": fig.curve((4, 1), (5, 0)),
+            "b": fig.curve((5, 1)),
         },
         step=0.02,
     )
@@ -68,9 +68,9 @@ def main() -> None:
     )
     table = fig.resample(
         {
-            "r": pieces(page, (9, 0)),
-            "g": pieces(page, (9, 1)),
-            "b": pieces(page, (9, 2), 10),
+            "r": fig.curve((9, 0)),
+            "g": fig.curve((9, 1)),
+            "b": fig.curve((9, 2), 10),
         },
         per_decade=20,
     )
@@ -86,25 +86,23 @@ def main() -> None:
                       (533.95, 3.0)])
 
     # The printed σ_D ticks are uneven (decades of 43.1 and 44.8 pt)
-    sigma = fit_axis(
-        [(267.91, 0.001), (254.65, 0.002), (246.99, 0.003),
-         (242.33, 0.004), (238.43, 0.005), (231.58, 0.007),
-         (228.77, 0.008), (226.82, 0.009), (224.86, 0.010),
-         (211.72, 0.020), (204.11, 0.030), (198.52, 0.040),
-         (194.54, 0.050), (180.11, 0.100)],
-        log=True, tolerance=0.012,
-    )
+    sigma = Axis.fit([(267.91, 0.001), (254.65, 0.002), (246.99, 0.003),
+                      (242.33, 0.004), (238.43, 0.005), (231.58, 0.007),
+                      (228.77, 0.008), (226.82, 0.009), (224.86, 0.010),
+                      (211.72, 0.020), (204.11, 0.030), (198.52, 0.040),
+                      (194.54, 0.050), (180.11, 0.100)],
+                     log=True, tolerance=HAND_DRAWN)
 
     fig = Figure(page, x=log_h, y=sigma)
     table = fig.resample(
         {
-            "r": pieces(page, 26, 28),
-            "g": pieces(page, 29, 31),
-            "b": pieces(page, 32, 34),
+            "r": fig.curve(26, 28),
+            "g": fig.curve(29, 31),
+            "b": fig.curve(32, 34),
         },
         step=0.02,
     )
-    write_csv(out / "granularity.csv", "log_exposure", scaled(table, 1000))
+    write_csv(out / "granularity.csv", "log_exposure", table.scaled(1000))
     fig.overlay(qa / "granularity.png", table)
 
     fig = Figure(
@@ -115,9 +113,9 @@ def main() -> None:
     )
     table = fig.resample(
         {
-            "r": pieces(page, 17, 19),
-            "g": pieces(page, 20, 22),
-            "b": pieces(page, 23, 25),
+            "r": fig.curve(17, 19),
+            "g": fig.curve(20, 22),
+            "b": fig.curve(23, 25),
         },
         step=0.02,
     )
@@ -145,9 +143,9 @@ def main() -> None:
     # the head of the band that follows it in the file.
     table = fig.resample(
         {
-            "r": pieces(page, (5, 0), (5, 1)),
-            "g": pieces(page, (5, 2), (6, 0), (6, 1)),
-            "b": pieces(page, (6, 2), 7),
+            "r": fig.curve((5, 0), (5, 1)),
+            "g": fig.curve((5, 2), (6, 0), (6, 1)),
+            "b": fig.curve((6, 2), 7),
         },
         step=2,
     )
@@ -173,10 +171,10 @@ def main() -> None:
     # Drawing 17 opens with the red end of the magenta curve
     table = fig.resample(
         {
-            "cyan": pieces(page, 15),
-            "magenta": pieces(page, 16, (17, 0)),
-            "yellow": pieces(page, (17, 1)),
-            "midscale": pieces(page, 18, 19),
+            "cyan": fig.curve(15),
+            "magenta": fig.curve(16, (17, 0)),
+            "yellow": fig.curve((17, 1)),
+            "midscale": fig.curve(18, 19),
         },
         step=2,
     )

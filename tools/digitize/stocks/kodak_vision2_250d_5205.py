@@ -6,17 +6,17 @@ density on page 4. The granularity figure (page 4) tells its six
 curves apart by dash pattern only, without a legend: left out.
 """
 
-from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
-
-from stocks._helpers_kodak_cine import camera_stops, pieces
+from digitize import (Axis, Figure, Page, camera_stops, qa_dir, source,
+                      stock_dir, write_csv)
 
 ID = "kodak_vision2_250d_5205"
 PDF = source("h15205t_2004-08_filmdoc_5205-Vision2-250D-tech.pdf")
 
 
 def main() -> None:
-    out, qa = stock_dir(ID), qa_dir(ID)
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF, 2)
+    out, qa = stock_dir(ID), qa_dir(ID)
 
     # ----------------------------------------------------------------
     # Sensitometric curves: log H (lux-seconds) vs Status M density.
@@ -39,9 +39,9 @@ def main() -> None:
     )
     table = fig.resample(
         {
-            "r": pieces(page, (5, 2)),
-            "g": pieces(page, (5, 1)),
-            "b": pieces(page, (5, 0)),
+            "r": fig.curve((5, 2)),
+            "g": fig.curve((5, 1)),
+            "b": fig.curve((5, 0)),
         },
         step=0.02,
     )
@@ -73,9 +73,9 @@ def main() -> None:
     )
     table = fig.resample(
         {
-            "r": pieces(page, (10, 2), 11),
-            "g": pieces(page, (10, 1)),
-            "b": pieces(page, (10, 0)),
+            "r": fig.curve((10, 2), 11),
+            "g": fig.curve((10, 1)),
+            "b": fig.curve((10, 0)),
         },
         per_decade=20,
     )
@@ -101,9 +101,9 @@ def main() -> None:
     # Drawing 34 opens with the red end of the green curve
     table = fig.resample(
         {
-            "r": pieces(page, (34, 1)),
-            "g": pieces(page, (33, 1), (34, 0)),
-            "b": pieces(page, (33, 0)),
+            "r": fig.curve((34, 1)),
+            "g": fig.curve((33, 1), (34, 0)),
+            "b": fig.curve((33, 0)),
         },
         step=2,
     )

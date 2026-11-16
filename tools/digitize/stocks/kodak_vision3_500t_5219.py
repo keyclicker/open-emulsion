@@ -7,9 +7,8 @@ sensitometry and spectral sensitivity on page 4, dye density on
 page 5.
 """
 
-from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
-
-from stocks._helpers_kodak_cine import camera_stops, fit_axis, pieces, scaled
+from digitize import (HAND_DRAWN, Axis, Figure, Page, camera_stops, qa_dir,
+                      source, stock_dir, write_csv)
 
 ID = "kodak_vision3_500t_5219"
 PDF = source(
@@ -18,6 +17,7 @@ PDF = source(
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     out, qa = stock_dir(ID), qa_dir(ID)
 
     # ----------------------------------------------------------------
@@ -57,11 +57,9 @@ def main() -> None:
     # The four inner log H ticks are unevenly placed (35.3 to 40.5 pt
     # per decade) while the camera-stop ticks are exactly uniform:
     # the axis is the least-squares line through all six log H ticks.
-    log_h = fit_axis(
-        [(353.63, -4.0), (390.14, -3.0), (425.48, -2.0), (461.97, -1.0),
-         (502.51, 0.0), (538.15, 1.0)],
-        tolerance=0.011,
-    )
+    log_h = Axis.fit([(353.63, -4.0), (390.14, -3.0), (425.48, -2.0),
+                      (461.97, -1.0), (502.51, 0.0), (538.15, 1.0)],
+                     tolerance=HAND_DRAWN)
     camera_stops(
         log_h,
         [(353.63, -8), (365.13, -7), (376.67, -6), (388.22, -5),
@@ -99,18 +97,13 @@ def main() -> None:
                     (310.22, 0.004), (304.58, 0.005), (299.98, 0.006),
                     (296.16, 0.007), (292.79, 0.008), (289.81, 0.009),
                     (287.15, 0.01), (269.78, 0.02), (259.61, 0.03),
-                    (252.35, 0.04), (246.78, 0.05), (229.34, 0.10)],
-                   log=True),
+                    (252.35, 0.04), (246.78, 0.05), (229.34, 0.10)], log=True),
     )
     table = fig.resample(
-        {
-            "r": pieces(page, (49, 1)),
-            "g": pieces(page, (49, 0)),
-            "b": pieces(page, 48),
-        },
+        {"r": fig.curve((49, 1)), "g": fig.curve((49, 0)), "b": fig.curve(48)},
         step=0.02,
     )
-    write_csv(out / "granularity.csv", "log_exposure", scaled(table, 1000))
+    write_csv(out / "granularity.csv", "log_exposure", table.scaled(1000))
     fig.overlay(qa / "granularity.png", table)
 
     fig = Figure(

@@ -3,8 +3,8 @@
 E-4021 covers Portra Endura and Supra Endura: one figure of
 characteristic curves per paper (page 7), one set of spectral
 sensitivity and dye density curves for both (page 8). All vector.
-`digitize` writes one of the two stocks; `kodak_supra_endura` calls it
-with its own figure.
+`write_paper` writes one of the two stocks; `kodak_supra_endura` calls
+it with its own figure.
 """
 
 from dataclasses import dataclass
@@ -42,10 +42,11 @@ PORTRA = Characteristic(
 
 
 def main() -> None:
-    digitize(ID, PORTRA)
+    """Write the stock's CSVs and QA overlays."""
+    write_paper(ID, PORTRA)
 
 
-def digitize(stock_id: str, characteristic: Characteristic) -> None:
+def write_paper(stock_id: str, characteristic: Characteristic) -> None:
     """Write the CSVs and overlays of one of the E-4021 papers."""
     out, qa = stock_dir(stock_id), qa_dir(stock_id)
 
@@ -100,8 +101,11 @@ def digitize(stock_id: str, characteristic: Characteristic) -> None:
                     (186.90, 1.5), (149.99, 2.0), (113.13, 2.5)]),
     )
     table = fig.resample(
-        {"cyan": fig.curve(26), "magenta": fig.curve(25),
-         "yellow": fig.curve(24)},
+        {
+            "cyan": fig.curve(26),
+            "magenta": fig.curve(25),
+            "yellow": fig.curve(24),
+        },
         step=2,
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)

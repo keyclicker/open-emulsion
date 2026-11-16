@@ -4,15 +4,15 @@ The only edition found ("New 9-98"); the film is discontinued. All
 five figures are vector art: MTF on page 4, the rest on page 5.
 """
 
-from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
-
-from stocks._helpers_kodak_cine import fit_axis, pieces, scaled
+from digitize import (HAND_DRAWN, Axis, Figure, Page, qa_dir, source,
+                      stock_dir, write_csv)
 
 ID = "kodak_vision_premier_2393"
 PDF = source("h12393t_1998-09_filmdoc_lab_h12393t.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     out, qa = stock_dir(ID), qa_dir(ID)
 
     # ----------------------------------------------------------------
@@ -23,25 +23,26 @@ def main() -> None:
     page = Page(PDF, 3)
     fig = Figure(
         page,
-        x=fit_axis([(350.59, 1), (372.26, 2), (384.91, 3), (394.24, 4),
+        x=Axis.fit([(350.59, 1), (372.26, 2), (384.91, 3), (394.24, 4),
                     (400.86, 5), (407.49, 6), (411.65, 7), (415.37, 8),
                     (418.92, 9), (422.24, 10), (444.81, 20), (458.06, 30),
                     (466.49, 40), (473.71, 50), (480.34, 60), (485.15, 70),
                     (489.07, 80), (492.38, 90), (495.39, 100),
                     (516.76, 200), (529.41, 300), (538.74, 400),
-                    (545.66, 500), (552.89, 600)], log=True, tolerance=0.01),
-        y=fit_axis([(553.78, 1), (534.20, 2), (521.55, 3), (513.72, 4),
+                    (545.66, 500), (552.89, 600)],
+                   log=True, tolerance=HAND_DRAWN),
+        y=Axis.fit([(553.78, 1), (534.20, 2), (521.55, 3), (513.72, 4),
                     (507.39, 5), (501.37, 6), (497.15, 7), (493.23, 8),
                     (489.62, 9), (486.91, 10), (466.73, 20), (454.98, 30),
                     (446.24, 40), (440.22, 50), (434.80, 60), (430.58, 70),
                     (426.66, 80), (423.35, 90), (420.04, 100),
-                    (400.78, 200)], log=True, tolerance=0.01),
+                    (400.78, 200)], log=True, tolerance=HAND_DRAWN),
     )
     table = fig.resample(
         {
-            "r": pieces(page, (17, 0)),
-            "g": pieces(page, (17, 1)),
-            "b": pieces(page, (17, 2)),
+            "r": fig.curve((17, 0)),
+            "g": fig.curve((17, 1)),
+            "b": fig.curve((17, 2)),
         },
         per_decade=20,
     )
@@ -78,25 +79,19 @@ def main() -> None:
                       (542.28, 3.0)])
 
     # Hand-placed σ_D ticks: .005 to .010 are evenly spaced
-    sigma = fit_axis(
-        [(414.13, 0.001), (400.99, 0.002), (393.99, 0.003),
-         (387.86, 0.004), (382.60, 0.005), (379.53, 0.007),
-         (376.91, 0.008), (374.28, 0.009), (371.21, 0.010),
-         (357.20, 0.020), (351.95, 0.030), (345.35, 0.040),
-         (340.11, 0.050), (326.90, 0.100)],
-        log=True, tolerance=0.03,
-    )
+    sigma = Axis.fit([(414.13, 0.001), (400.99, 0.002), (393.99, 0.003),
+                      (387.86, 0.004), (382.60, 0.005), (379.53, 0.007),
+                      (376.91, 0.008), (374.28, 0.009), (371.21, 0.010),
+                      (357.20, 0.020), (351.95, 0.030), (345.35, 0.040),
+                      (340.11, 0.050), (326.90, 0.100)],
+                     log=True, tolerance=HAND_DRAWN)
 
     fig = Figure(page, x=log_h, y=sigma)
     table = fig.resample(
-        {
-            "r": pieces(page, 29),
-            "g": pieces(page, (31, 1)),
-            "b": pieces(page, (31, 0)),
-        },
+        {"r": fig.curve(29), "g": fig.curve((31, 1)), "b": fig.curve((31, 0))},
         step=0.02,
     )
-    write_csv(out / "granularity.csv", "log_exposure", scaled(table, 1000))
+    write_csv(out / "granularity.csv", "log_exposure", table.scaled(1000))
     fig.overlay(qa / "granularity.png", table)
 
     fig = Figure(
@@ -115,11 +110,7 @@ def main() -> None:
     # over "R": G is taken as the upper curve, as in the
     # Sensitometric Curves figure.
     table = fig.resample(
-        {
-            "r": pieces(page, (28, 1)),
-            "g": pieces(page, 30),
-            "b": pieces(page, (28, 0)),
-        },
+        {"r": fig.curve((28, 1)), "g": fig.curve(30), "b": fig.curve((28, 0))},
         step=0.02,
     )
     write_csv(out / "granularity_density.csv", "log_exposure", table)
@@ -142,11 +133,7 @@ def main() -> None:
     # Drawing 20, an unlabelled branch at 358-388 nm, is left out:
     # nothing says which record it belongs to.
     table = fig.resample(
-        {
-            "r": pieces(page, (18, 1)),
-            "g": pieces(page, 19),
-            "b": pieces(page, (18, 0)),
-        },
+        {"r": fig.curve((18, 1)), "g": fig.curve(19), "b": fig.curve((18, 0))},
         step=2,
     )
     write_csv(out / "sensitivity.csv", "wavelength_nm", table)

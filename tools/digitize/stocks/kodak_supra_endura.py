@@ -6,7 +6,7 @@ see `kodak_portra_endura`.
 
 from digitize import Axis
 
-from stocks.kodak_portra_endura import Characteristic, digitize
+from stocks.kodak_portra_endura import Characteristic, write_paper
 
 ID = "kodak_supra_endura"
 
@@ -22,7 +22,8 @@ SUPRA = Characteristic(
 
 
 def main() -> None:
-    digitize(ID, SUPRA)
+    """Write the stock's CSVs and QA overlays."""
+    write_paper(ID, SUPRA)
 
 
 if __name__ == "__main__":

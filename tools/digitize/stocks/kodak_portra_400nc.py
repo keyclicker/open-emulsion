@@ -7,13 +7,12 @@ figure is the one printed for 400VC too.
 
 from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
 
-from stocks._helpers_kodak_still import reach_edges
-
 ID = "kodak_portra_400nc"
 PDF = source("e4040_portra_films_2009-02.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF, 9)
     out, qa = stock_dir(ID), qa_dir(ID)
 
@@ -68,11 +67,8 @@ def main() -> None:
                     (147.17, 1.5), (110.30, 2.0), (73.40, 2.5)]),
     )
     table = fig.resample(
-        {
-            "dmin": reach_edges(fig, fig.curve(55), 400, 700),
-            "midscale": reach_edges(fig, fig.curve(54), 400, 700),
-        },
-        step=2,
+        {"dmin": fig.curve(55), "midscale": fig.curve(54)},
+        step=2, frame=(400, 700),
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)
     fig.overlay(qa / "dye_density.png", table)

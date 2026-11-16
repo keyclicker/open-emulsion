@@ -10,6 +10,7 @@ PDF = source("e4050_portra_400.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF, 3)
     out, qa = stock_dir(ID), qa_dir(ID)
 

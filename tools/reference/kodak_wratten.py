@@ -20,16 +20,15 @@ Look at it: the dots must sit on the curves.
 import sys
 
 import numpy as np
-import pymupdf
 
-from common import REPO, OUT, SCRATCH, fetch
+from common import REPO, fetch
 
 sys.path.insert(0, str(REPO / "tools" / "digitize"))
 
-from digitize import Axis, Figure, Page, Table, write_csv  # noqa: E402
+from digitize import (Axis, Figure, Page, Table, qa_dir,  # noqa: E402
+                      reference_dir, write_csv)
 
 SHEETS = "https://www.kodak.com/content/products-brochures/Film/"
-QA = SCRATCH / "qa" / "reference"
 
 # Curves are the only thick strokes of a sheet: grid lines are hairlines
 CURVE_WIDTH = 1.9
@@ -45,19 +44,12 @@ DASH_GAP_NM = 8
 
 
 def sheet(name: str) -> Page:
-    """Download a sheet and open it upright.
+    """Download a sheet and open its only page.
 
-    Half of the sheets are landscape pages stored rotated; a derotated
-    copy puts their drawings in the same frame as their text.
+    Half of the sheets are landscape pages stored rotated: `Page`
+    reads them upright.
     """
-    source = fetch("kodak_filters", SHEETS + name)
-    upright = source.with_name(f"upright_{name}")
-
-    doc = pymupdf.open(source)
-    doc[0].remove_rotation()
-    doc.save(upright)
-
-    return Page(upright, 0)
+    return Page(fetch("kodak_filters", SHEETS + name), 0)
 
 
 def frame(page: Page) -> tuple[float, float, float, float]:
@@ -114,7 +106,7 @@ def scatter(name: str, wavelengths: tuple[int, int], column: str,
     indices = curves(page)[:count]
     table = figure.resample({column: figure.curve(*indices)}, step=2)
 
-    figure.overlay(QA / f"{name}.png", table)
+    figure.overlay(qa_dir("reference") / f"{name}.png", table)
     return table
 
 
@@ -141,7 +133,8 @@ def line_chart(name: str, columns: list[str], step: int, top: float) -> Table:
         table.columns[column] = y.to_value(vertices[:, 1])
 
     x = Axis.fit([(vertices[0, 0], grid[0]), (vertices[-1, 0], grid[-1])])
-    Figure(page, x, y).overlay(QA / f"{name}.png", table)
+    figure = Figure(page, x, y)
+    figure.overlay(qa_dir("reference") / f"{name}.png", table)
     return table
 
 
@@ -207,31 +200,34 @@ def outline_chart(name: str, columns: list[str]) -> Table:
     # than its width: the crossing check is loosened for it.
     fine = bridge(figure.resample(
         {c: figure.curve(i) for c, i in zip(columns, indices)},
-        step=SAMPLE_NM, tolerance=0.03,
+        step=SAMPLE_NM, spread=0.03,
     ))
 
     keep = np.isclose(fine.x % 2, 0)
     table = Table(fine.x[keep], {c: v[keep] for c, v in fine.columns.items()})
 
-    figure.overlay(QA / f"{name}.png", table)
+    figure.overlay(qa_dir("reference") / f"{name}.png", table)
     return table
 
 
 def main() -> None:
+    """Write every `filter_wratten_*.csv` and its QA overlay."""
+    out = reference_dir()
+
     # ----------------------------------------------------------------
     # UV absorbers and the tungsten → daylight conversion filter
     # ----------------------------------------------------------------
 
     table = scatter("Basic-Color-Filters-W2-2B.pdf", (300, 900), "density")
-    write_csv(OUT / "filter_wratten_2b.csv", "wavelength_nm", table)
+    write_csv(out / "filter_wratten_2b.csv", "wavelength_nm", table)
 
     table = scatter("Basic-Color-Filters-W2-2E.pdf", (300, 900), "density")
-    write_csv(OUT / "filter_wratten_2e.csv", "wavelength_nm", table)
+    write_csv(out / "filter_wratten_2e.csv", "wavelength_nm", table)
 
     # 80B, 80C and 80D are dashed fills on this sheet: not read
     table = scatter("Color-Conversion-Filters-W2-80-series.pdf", (400, 700),
                     "density", count=1)
-    write_csv(OUT / "filter_wratten_80a.csv", "wavelength_nm", table)
+    write_csv(out / "filter_wratten_80a.csv", "wavelength_nm", table)
 
     # ----------------------------------------------------------------
     # Neutral density No. 96: one sheet per density
@@ -242,7 +238,7 @@ def main() -> None:
         one = scatter(f"Neutral-Density-No-96-Filters-W96-{density}ND.pdf",
                       (300, 900), f"nd_{density.replace('-', '_')}")
         table = one if table is None else table.merged(one)
-    write_csv(OUT / "filter_wratten_96_nd.csv", "wavelength_nm", table)
+    write_csv(out / "filter_wratten_96_nd.csv", "wavelength_nm", table)
 
     # ----------------------------------------------------------------
     # Daylight → tungsten conversion (85) and light balancing (81)
@@ -253,14 +249,14 @@ def main() -> None:
         ["w85", "w85b", "w85c", "w85n3", "w85n6", "w85n9"],
         step=10, top=3.0,
     )
-    write_csv(OUT / "filter_wratten_85_series.csv", "wavelength_nm", table)
+    write_csv(out / "filter_wratten_85_series.csv", "wavelength_nm", table)
 
     table = line_chart(
         "Light-Balancing-Filters-81-Series-Spectral-Transmittance.pdf",
         ["w81", "w81a", "w81b", "w81c", "w81d", "w81ef"],
         step=2, top=0.6,
     )
-    write_csv(OUT / "filter_wratten_81_series.csv", "wavelength_nm", table)
+    write_csv(out / "filter_wratten_81_series.csv", "wavelength_nm", table)
 
     # ----------------------------------------------------------------
     # Colour compensating filters: seven strengths per colour
@@ -274,7 +270,7 @@ def main() -> None:
             "Spectral-Transmittance.pdf",
             [f"cc{strength}{letter}" for strength in strengths],
         )
-        write_csv(OUT / f"filter_wratten_cc_{colour.lower()}.csv",
+        write_csv(out / f"filter_wratten_cc_{colour.lower()}.csv",
                   "wavelength_nm", table)
 
 

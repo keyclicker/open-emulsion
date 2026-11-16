@@ -13,6 +13,7 @@ PDF = source("e7009_royal_generations.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF, 4)
     out, qa = stock_dir(ID), qa_dir(ID)
 
@@ -30,10 +31,12 @@ def main() -> None:
         y=Axis.fit([(261.92, 0.0), (218.04, 1.0), (174.10, 2.0),
                     (130.22, 3.0), (86.28, 4.0)]),
     )
-    first, second = fig.curve(11), fig.curve(12)
     table = fig.resample(
-        {"r": [second[1]], "g": [first[2], second[0]],
-         "b": [first[0], *fig.curve(8), first[1]]},
+        {
+            "r": fig.curve((12, 1)),
+            "g": fig.curve((11, 2), (12, 0)),
+            "b": fig.curve((11, 0), 8, (11, 1)),
+        },
         step=0.02,
     )
     write_csv(out / "curves.csv", "log_exposure", table)
@@ -53,9 +56,11 @@ def main() -> None:
                     (110.05, 1.2)]),
     )
     table = fig.resample(
-        {"cyan": [fig.curve(17)[-1], fig.curve(18)[0]],
-         "magenta": [fig.curve(18)[1], *fig.curve(19)],
-         "yellow": fig.curve(15)},
+        {
+            "cyan": fig.curve((17, -1), (18, 0)),
+            "magenta": fig.curve((18, 1), 19),
+            "yellow": fig.curve(15),
+        },
         step=2,
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)
@@ -74,9 +79,8 @@ def main() -> None:
         y=Axis.fit([(381.55, 2.0), (419.42, 1.0), (457.28, 0.0),
                     (495.15, -1.0), (533.02, -2.0)]),
     )
-    blue, green = fig.curve(23)
     table = fig.resample(
-        {"r": fig.curve(24), "g": [green], "b": [blue]},
+        {"r": fig.curve(24), "g": fig.curve((23, 1)), "b": fig.curve((23, 0))},
         step=2,
     )
     write_csv(out / "sensitivity.csv", "wavelength_nm", table)

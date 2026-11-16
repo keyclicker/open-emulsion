@@ -5,13 +5,12 @@ Three vector figures on page 4; the sheet has no MTF.
 
 from digitize import Axis, Figure, Page, qa_dir, source, stock_dir, write_csv
 
-from stocks._helpers_kodak_still import reach_edges
-
 ID = "kodak_ultramax_400"
 PDF = source("e7023_ultramax_400_2016-02.pdf")
 
 
 def main() -> None:
+    """Write the stock's CSVs and QA overlays."""
     page = Page(PDF, 3)
     out, qa = stock_dir(ID), qa_dir(ID)
 
@@ -68,11 +67,8 @@ def main() -> None:
                     (186.69, 1.5), (149.85, 2.0), (113.02, 2.5)]),
     )
     table = fig.resample(
-        {
-            "dmin": reach_edges(fig, fig.curve(65), 400, 700),
-            "midscale": reach_edges(fig, fig.curve(66), 400, 700),
-        },
-        step=2,
+        {"dmin": fig.curve(65), "midscale": fig.curve(66)},
+        step=2, frame=(400, 700),
     )
     write_csv(out / "dye_density.csv", "wavelength_nm", table)
     fig.overlay(qa / "dye_density.png", table)
