@@ -1,0 +1,200 @@
+//! End-to-end properties of the CPU reference pipeline.
+
+use emulsion_core::colorimetry::RgbSpace;
+use emulsion_core::image::{Image, Pixel};
+use emulsion_core::plan::Positive;
+use emulsion_core::{Library, Plan, Recipe, render};
+
+const FILM: &str = "kodak_vision3_500t_5219";
+const PRINT: &str = "kodak_vision_2383";
+
+/// A recipe with the spatial effects off: only tone and colour.
+fn clean(film: &str, print: &str) -> Recipe {
+    let mut recipe = Recipe::new(film, print);
+    recipe.film.grain = 0.0;
+    recipe.film.halation = 0.0;
+    recipe.film.scatter = 0.0;
+    recipe
+}
+
+/// Resolve a recipe for a small linear-sRGB image.
+fn plan(recipe: &Recipe) -> Plan {
+    let space = RgbSpace::parse("linear-srgb").unwrap();
+    Plan::new(&Library::Embedded, recipe, &space, &space, 16, 16).unwrap()
+}
+
+/// Render one flat colour and return the centre pixel.
+fn render_flat(plan: &Plan, colour: Pixel) -> Pixel {
+    render::render(plan, &Image::new(16, 16, colour)).pixels[8 * 16 + 8]
+}
+
+fn assert_close(a: f32, b: f32, tolerance: f32, what: &str) {
+    assert!((a - b).abs() <= tolerance, "{what}: {a} vs {b}");
+}
+
+#[test]
+fn neutrals_expose_all_records_equally() {
+    let plan = plan(&clean(FILM, PRINT));
+
+    for gray in [0.01, 0.18, 1.0, 20.0] {
+        let exposure = render::expose(&plan, &Image::new(4, 4, [gray; 3]));
+        for record in exposure.pixels[0] {
+            assert_close(record / gray, 1.0, 2e-3, "exposure of a gray");
+        }
+    }
+}
+
+#[test]
+fn inhibition_leaves_uniform_neutrals_on_the_datasheet_curve() {
+    let with = plan(&clean(FILM, PRINT));
+    let without = {
+        let mut recipe = clean(FILM, PRINT);
+        recipe.film.adjacency = 0.0;
+        plan(&recipe)
+    };
+    assert!(with.inhibition[0][0] > 0.0);
+    assert_eq!(without.inhibition, [[0.0; 3]; 3]);
+
+    for stops in -6..=6 {
+        let exposure = Image::new(16, 16, [0.18 * 2f32.powi(stops); 3]);
+        let a = render::develop(&with, &exposure).pixels[0];
+        let b = render::develop(&without, &exposure).pixels[0];
+
+        for k in 0..3 {
+            assert_close(a[k], b[k], 2e-3, "dye amount of a neutral");
+        }
+    }
+}
+
+#[test]
+fn interimage_steepens_a_single_record() {
+    // A red-only exposure step develops more cyan contrast than the
+    // same step inside a neutral: the other layers release no extra
+    // inhibitor to hold it back
+    let plan = plan(&clean(FILM, PRINT));
+    let cyan = |exposure: Pixel| {
+        render::develop(&plan, &Image::new(16, 16, exposure)).pixels[0][0]
+    };
+
+    let neutral = cyan([0.36; 3]) - cyan([0.18; 3]);
+    let separation = cyan([0.36, 0.18, 0.18]) - cyan([0.18; 3]);
+    let ratio = separation / neutral;
+
+    // Patents put working colour negatives at 1.1–1.35
+    assert!((1.03..1.4).contains(&ratio), "gamma ratio {ratio}");
+}
+
+#[test]
+fn the_reference_gray_prints_to_a_neutral_tenth_of_white() {
+    let mut recipe = clean(FILM, PRINT);
+    recipe.view.white = "light".into();
+    recipe.view.flare = 0.0;
+    let plan = plan(&recipe);
+
+    // LAD: a 16 % gray prints to visual density 1.0
+    let [r, g, b] = render_flat(&plan, [0.16; 3]);
+    assert_close(g, 0.1, 0.004, "luminance of the LAD patch");
+    assert_close(r / g, 1.0, 0.03, "red of the LAD patch");
+    assert_close(b / g, 1.0, 0.03, "blue of the LAD patch");
+}
+
+#[test]
+fn more_exposure_prints_lighter_and_tone_is_monotone() {
+    let plan = plan(&clean(FILM, PRINT));
+
+    let mut last = 0.0;
+    for stops in -8..=8 {
+        let [_, g, _] = render_flat(&plan, [0.18 * 2f32.powi(stops); 3]);
+        assert!(g >= last, "tone reverses at {stops} stops");
+        last = g;
+    }
+    assert!(last > 0.9, "eight stops over is near base white: {last}");
+}
+
+#[test]
+fn a_calibrated_scan_prints_neutrals_like_the_optical_path() {
+    let optical = plan(&clean(FILM, PRINT));
+    let scanned = {
+        let mut recipe = clean(FILM, PRINT);
+        recipe.transfer.kind = "scan".into();
+        recipe.transfer.scanner = "arriscan".into();
+        plan(&recipe)
+    };
+
+    for stops in -4..=4 {
+        let gray = [0.18 * 2f32.powi(stops); 3];
+        let (a, b) = (render_flat(&optical, gray), render_flat(&scanned, gray));
+        for k in 0..3 {
+            assert_close(a[k], b[k], 4e-3, "scanned vs optical gray");
+        }
+    }
+
+    // Colours are where the two differ: the scanner's narrow bands
+    // see less crosstalk between the dyes
+    let red = [0.5, 0.05, 0.05];
+    let (a, b) = (render_flat(&optical, red), render_flat(&scanned, red));
+    assert!((a[0] - b[0]).abs() + (a[1] - b[1]).abs() > 2e-3);
+}
+
+#[test]
+fn inverting_a_scan_recovers_the_scene_grays() {
+    let mut recipe = clean(FILM, "none");
+    recipe.transfer.kind = "scan".into();
+    recipe.transfer.scanner = "status_m".into();
+    let plan = plan(&recipe);
+    assert!(matches!(plan.positive, Positive::Direct { .. }));
+
+    // On the straight line the inversion is exact; toe and shoulder
+    // compress, as film does
+    for gray in [0.045, 0.09, 0.18, 0.36, 0.72] {
+        let [r, g, b] = render_flat(&plan, [gray; 3]);
+        assert_close(g / gray, 1.0, 0.03, "recovered gray");
+        assert_close(r / g, 1.0, 0.03, "recovered red");
+        assert_close(b / g, 1.0, 0.03, "recovered blue");
+    }
+}
+
+#[test]
+fn paper_prints_brighter_than_projection_film() {
+    let film = plan(&clean(FILM, PRINT));
+    let paper = {
+        let mut recipe = clean(FILM, "kodak_endura_premier");
+        recipe.transfer.light = "enlarger".into();
+        plan(&recipe)
+    };
+
+    // Print film aims its gray at a tenth of white for a dark room,
+    // paper at 0.75 D for a lit one
+    let gray = [0.18; 3];
+    assert!(render_flat(&paper, gray)[1] > 1.5 * render_flat(&film, gray)[1]);
+}
+
+#[test]
+fn grain_follows_selwyn_across_formats() {
+    // The same film on a frame four times wider puts sixteen times
+    // the area under a pixel: a quarter of the rms
+    let sigma = |format: &str| {
+        let mut recipe = Recipe::new(FILM, PRINT);
+        recipe.film.format = format.into();
+        let plan = plan(&recipe);
+        plan.grain.unwrap().sigma.sample([0.8; 3])[1]
+    };
+
+    let ratio = sigma("36") / sigma("9");
+    assert!((ratio - 0.25).abs() < 1e-4, "{ratio}");
+}
+
+#[test]
+fn rem_jet_removes_halation_and_its_absence_adds_it() {
+    let halation = |antihalation: &str| {
+        let mut recipe = Recipe::new(FILM, PRINT);
+        recipe.film.antihalation = antihalation.into();
+        plan(&recipe).halation.map(|h| h.strength[0])
+    };
+
+    assert_eq!(halation("remjet"), None);
+
+    let dyed = halation("dye_layer").unwrap();
+    let bare = halation("none").unwrap();
+    assert!(bare > 5.0 * dyed, "{bare} vs {dyed}");
+}

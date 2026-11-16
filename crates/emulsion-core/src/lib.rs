@@ -4,25 +4,35 @@
 //! The chain, in the order light travels:
 //!
 //! 1. [`upsample`]: scene-linear RGB → a plausible spectrum.
-//! 2. [`film`]: spectrum → layer exposures → dye amounts (negative).
-//! 3. [`print`]: negative transmittance → printing densities → a print
-//!    film or paper, or a scanner and its inversion.
-//! 4. [`colorimetry`]: the print's spectrum under a viewing light →
-//!    display RGB.
-//!
-//! [`render`] runs the chain on an image, on the CPU. It is the
-//! specification the GPU pipeline is tested against.
+//! 2. [`emulsion`]: a stock's datasheet → sensitivities, dyes and
+//!    curves; [`structure`]: its sharpness, halation and grain.
+//! 3. [`plan`]: a [`recipe`] (film, print or scan, viewing) resolved
+//!    into the tables and matrices of one image.
+//! 4. [`render`]: the plan executed on the CPU. It is the
+//!    specification the GPU pipeline is tested against.
 
+pub mod chart;
 pub mod colorimetry;
 pub mod densitometry;
+pub mod emulsion;
+pub mod image;
 pub mod library;
+pub mod lut;
 pub mod math;
+pub mod noise;
+pub mod plan;
+pub mod recipe;
+pub mod render;
 pub mod spectrum;
 pub mod stock;
+pub mod structure;
 pub mod table;
 pub mod upsample;
 
+pub use image::Image;
 pub use library::Library;
+pub use plan::Plan;
+pub use recipe::Recipe;
 pub use spectrum::{Curve, Edge, Spectrum};
 pub use table::Table;
 

@@ -320,6 +320,7 @@ dependencies = [
  "emulsion-core",
  "emulsion-gpu",
  "image",
+ "toml",
 ]
 
 [[package]]

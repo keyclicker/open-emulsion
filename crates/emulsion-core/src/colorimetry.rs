@@ -169,7 +169,7 @@ pub fn adaptation(from: Vec3, to: Vec3) -> Mat3 {
 
 /// How an RGB space encodes linear light into code values.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Transfer {
+pub enum Encoding {
     /// Code value = linear light.
     Linear,
     /// IEC 61966-2-1 piecewise sRGB curve.
@@ -178,7 +178,7 @@ pub enum Transfer {
     Gamma(f64),
 }
 
-impl Transfer {
+impl Encoding {
     /// Code value → linear light.
     pub fn decode(self, v: f64) -> f64 {
         match self {
@@ -212,7 +212,7 @@ pub struct RgbSpace {
     /// Tristimulus of RGB = (1, 1, 1).
     pub white: Vec3,
     /// Encoding of the space's code values.
-    pub transfer: Transfer,
+    pub encoding: Encoding,
 }
 
 /// xy chromaticities of the whites used below.
@@ -221,63 +221,63 @@ const D50: [f64; 2] = [0.3457, 0.3585];
 const ACES_WHITE: [f64; 2] = [0.32168, 0.33767];
 const DCI_WHITE: [f64; 2] = [0.314, 0.351];
 
-/// `(name, r, g, b, white, transfer)` of every space [`RgbSpace::parse`]
+/// `(name, primaries, white, encoding)` of every space [`RgbSpace::parse`]
 /// knows. A `linear-` prefix on a name selects the same primaries
 /// without the encoding.
-const SPACES: &[(&str, [[f64; 2]; 3], [f64; 2], Transfer)] = &[
+const SPACES: &[(&str, [[f64; 2]; 3], [f64; 2], Encoding)] = &[
     (
         "srgb",
         [[0.64, 0.33], [0.30, 0.60], [0.15, 0.06]],
         D65,
-        Transfer::Srgb,
+        Encoding::Srgb,
     ),
     (
         "rec709",
         [[0.64, 0.33], [0.30, 0.60], [0.15, 0.06]],
         D65,
-        Transfer::Gamma(2.4),
+        Encoding::Gamma(2.4),
     ),
     (
         "display-p3",
         [[0.680, 0.320], [0.265, 0.690], [0.150, 0.060]],
         D65,
-        Transfer::Srgb,
+        Encoding::Srgb,
     ),
     (
         "dci-p3",
         [[0.680, 0.320], [0.265, 0.690], [0.150, 0.060]],
         DCI_WHITE,
-        Transfer::Gamma(2.6),
+        Encoding::Gamma(2.6),
     ),
     (
         "rec2020",
         [[0.708, 0.292], [0.170, 0.797], [0.131, 0.046]],
         D65,
-        Transfer::Gamma(2.4),
+        Encoding::Gamma(2.4),
     ),
     (
         "adobe-rgb",
         [[0.64, 0.33], [0.21, 0.71], [0.15, 0.06]],
         D65,
-        Transfer::Gamma(563.0 / 256.0),
+        Encoding::Gamma(563.0 / 256.0),
     ),
     (
         "prophoto",
         [[0.734699, 0.265301], [0.159597, 0.840403], [0.036598, 0.000105]],
         D50,
-        Transfer::Gamma(1.8),
+        Encoding::Gamma(1.8),
     ),
     (
         "acescg",
         [[0.713, 0.293], [0.165, 0.830], [0.128, 0.044]],
         ACES_WHITE,
-        Transfer::Linear,
+        Encoding::Linear,
     ),
     (
         "aces2065-1",
         [[0.7347, 0.2653], [0.0, 1.0], [0.0001, -0.0770]],
         ACES_WHITE,
-        Transfer::Linear,
+        Encoding::Linear,
     ),
 ];
 
@@ -294,7 +294,7 @@ impl RgbSpace {
             None => (lower.as_str(), false),
         };
 
-        let &(name, primaries, white, transfer) = SPACES
+        let &(name, primaries, white, encoding) = SPACES
             .iter()
             .find(|space| space.0 == name)
             .ok_or_else(|| Error::Unknown {
@@ -302,8 +302,8 @@ impl RgbSpace {
                 name: text.to_owned(),
             })?;
 
-        let transfer = if linear { Transfer::Linear } else { transfer };
-        Ok(Self::new(name, primaries, white, transfer))
+        let encoding = if linear { Encoding::Linear } else { encoding };
+        Ok(Self::new(name, primaries, white, encoding))
     }
 
     /// Derive the matrices from primaries and white chromaticities.
@@ -311,7 +311,7 @@ impl RgbSpace {
         name: &'static str,
         primaries: [[f64; 2]; 3],
         white: [f64; 2],
-        transfer: Transfer,
+        encoding: Encoding,
     ) -> Self {
         let white = xyz_from_xy(white);
 
@@ -330,7 +330,7 @@ impl RgbSpace {
             from_xyz: inverse(&to_xyz),
             to_xyz,
             white,
-            transfer,
+            encoding,
         }
     }
 }
@@ -378,14 +378,14 @@ mod tests {
         assert!(close(srgb.to_xyz[0][0], 0.4124, 1e-4));
         assert!(close(srgb.to_xyz[1][1], 0.7152, 1e-4));
         assert!(close(srgb.to_xyz[2][2], 0.9505, 1e-4));
-        assert_eq!(RgbSpace::parse("linear-srgb").unwrap().transfer, Transfer::Linear);
+        assert_eq!(RgbSpace::parse("linear-srgb").unwrap().encoding, Encoding::Linear);
     }
 
     #[test]
     fn transfer_round_trips() {
-        for transfer in [Transfer::Srgb, Transfer::Gamma(2.4), Transfer::Linear] {
+        for encoding in [Encoding::Srgb, Encoding::Gamma(2.4), Encoding::Linear] {
             for v in [0.0, 0.001, 0.18, 0.5, 1.0] {
-                assert!(close(transfer.decode(transfer.encode(v)), v, 1e-12));
+                assert!(close(encoding.decode(encoding.encode(v)), v, 1e-12));
             }
         }
     }

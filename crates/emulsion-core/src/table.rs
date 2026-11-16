@@ -97,6 +97,36 @@ impl Table {
         Ok(Curve::new(points))
     }
 
+    /// One column as its separately plotted branches.
+    ///
+    /// A gap in the column means the curve left the plot there (a
+    /// sensitivity diving under the frame and resurfacing in the UV),
+    /// not that it runs straight across: each run of at least two
+    /// values is its own curve.
+    pub fn branches(&self, name: &str) -> Result<Vec<Curve>, Error> {
+        if !self.has(name) {
+            return Err(Error::data(&self.origin, format!("no column {name:?}")));
+        }
+
+        let index = self.names.iter().position(|n| n == name).unwrap();
+        let mut branches = Vec::new();
+        let mut run = Vec::new();
+
+        let rows = self.columns[0].iter().zip(&self.columns[index]);
+        for (&x, &y) in rows.chain([(&f64::NAN, &f64::NAN)]) {
+            if y.is_finite() {
+                run.push((x, y));
+                continue;
+            }
+            if run.len() >= 2 {
+                branches.push(Curve::new(run.drain(..)));
+            }
+            run.clear();
+        }
+
+        Ok(branches)
+    }
+
     /// Three columns as curves, e.g. `["r", "g", "b"]`.
     pub fn curves(&self, names: [&str; 3]) -> Result<[Curve; 3], Error> {
         Ok([
@@ -119,6 +149,17 @@ mod tests {
         assert_eq!(table.curve("a").unwrap().x, [0.0, 1.0]);
         assert_eq!(table.curve("b").unwrap().y, [5.0, 6.0]);
         assert!(table.curve("c").is_err());
+    }
+
+    #[test]
+    fn gaps_split_branches() {
+        let text = "x,a\n0,1\n1,2\n2,\n3,5\n4,\n5,7\n6,8\n7,9\n";
+        let branches = Table::parse("test", text).unwrap().branches("a").unwrap();
+
+        // The lone value at x = 3 is not a curve
+        assert_eq!(branches.len(), 2);
+        assert_eq!(branches[0].x, [0.0, 1.0]);
+        assert_eq!(branches[1].x, [5.0, 6.0, 7.0]);
     }
 
     #[test]

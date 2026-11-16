@@ -5,12 +5,11 @@ kind = "negative"
 process = "C-41"
 balance = "daylight"
 speed = 400
-missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow", "granularity.rms"]
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow", "granularity.rms", "base.antihalation"]
 
 [base]
 material = "acetate"
 thickness_um = 130            # 135 format; 120: 110, sheets: 190 (ESTAR)
-antihalation = "dye_layer"
 
 [source]
 publication = "E-4050"
@@ -56,3 +55,12 @@ print_grain_index = [
     { format = "120 (6x6 cm)", print = "16x20 in", magnification = 8.8, pgi = 59 },
     { format = "4x5 in", print = "16x20 in", magnification = 4.0, pgi = 36 },
 ]
+
+# Red Status M density of a normally exposed and processed negative
+[normal_exposure]
+definition = "a normally exposed and processed color negative measured through the red filter should have the approximate densities listed below"
+figure = "p. 3, Judging Negative Exposures"
+gray_card_red_density = [0.77, 0.87]
+gray_scale_lightest_step_red_density = [1.13, 1.23]
+forehead_light_red_density = [1.08, 1.18]
+forehead_dark_red_density = [0.93, 1.03]

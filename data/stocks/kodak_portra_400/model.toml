@@ -1,0 +1,9 @@
+# Modelling choices for Portra 400. Not from the datasheet.
+
+# E-4050 plots no per-dye spectra. Portra "incorporates VISION film
+# technology" (E-4050, p. 1): borrow the dye shapes of the daylight
+# Vision3 stock, bent to reproduce Portra's own midscale neutral.
+dye_donor = "kodak_vision3_500t_5219"
+
+# Not stated in E-4050. C-41 films carry no rem-jet.
+antihalation = "dye_layer"
