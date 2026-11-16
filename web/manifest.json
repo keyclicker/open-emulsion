@@ -1,0 +1,13 @@
+{
+  "name": "open-emulsion",
+  "short_name": "emulsion",
+  "description": "Film emulation computed from manufacturers' measurements",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0f0e0d",
+  "theme_color": "#0f0e0d",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

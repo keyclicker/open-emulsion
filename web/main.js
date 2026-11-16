@@ -6,6 +6,7 @@
 // when to develop again.
 
 import { Controls } from "./controls.js";
+import { Dock } from "./dock.js";
 import { EngineClient } from "./engine.js";
 import { Viewer } from "./viewer.js";
 
@@ -15,14 +16,36 @@ const FIRST_LOOK = "vision3_500t_2383";
 /** Width of the built-in test chart, pixels: 6 megapixels at 3:2. */
 const CHART_WIDTH = 3000;
 
-/** Longer side of a preview by default, per backend, pixels. */
+/**
+ * Longer side of a preview by default, per backend, pixels. The GPU
+ * goes up to `SHARP` where the screen has the pixels to show it.
+ */
 const PREVIEW = { gpu: 1500, cpu: 750 };
+const SHARP = 2000;
 
 /** The preview sizes on offer; 0 is the image's full size. */
 const PREVIEW_SIDES = [750, 1000, 1500, 2000, 3000, 0];
 
-/** How long the controls must rest before a render starts, ms. */
-const SETTLE_MS = 90;
+/**
+ * How long the controls must rest before a render starts, ms. On the
+ * GPU a picture follows the slider; on the CPU, where one takes a
+ * second, it waits for the hand to stop.
+ */
+const SETTLE_MS = { gpu: 40, cpu: 250 };
+
+/** A render that takes longer than this says so on the picture, ms. */
+const SLOW_MS = 400;
+
+/** Whether the main pointer is a finger. */
+const COARSE = matchMedia("(pointer: coarse)");
+
+/**
+ * The most megapixels developed on a touch device, per backend: a
+ * tablet gives a tab far less memory than a desk does, and the CPU
+ * reference holds several copies of the picture at once. A guess to
+ * err on the safe side; `?megapixels=` sets it, 0 for no limit.
+ */
+const TOUCH_MEGAPIXELS = { gpu: 12, cpu: 6 };
 
 /** The element with this id. */
 const $ = (id) => document.getElementById(id);
@@ -30,6 +53,21 @@ const $ = (id) => document.getElementById(id);
 /** A count of milliseconds, in words. */
 const ms = (value) =>
   value < 1000 ? `${value.toFixed(0)} ms` : `${(value / 1000).toFixed(2)} s`;
+
+/** A pixel count in megapixels, in words. */
+const megapixels = (width, height) =>
+  `${((width * height) / 1e6).toFixed(1)} MP`;
+
+/**
+ * Whether a finished file goes through the system's share sheet: on
+ * glass, where the sheet takes files. From there "Save Image" puts a
+ * picture in Photos; a plain download only reaches Files.
+ */
+function sharesFiles() {
+  const probe = new File([], "probe.png", { type: "image/png" });
+
+  return COARSE.matches && navigator.canShare?.({ files: [probe] }) === true;
+}
 
 /** Hand `blob` to the user as a file called `name`. */
 function save(blob, name) {
@@ -62,8 +100,18 @@ class Darkroom {
   recipe;
   look;
 
-  /** The image: `{ name, width, height, space, file }`. */
+  /** The panels' dock, for narrow windows. */
+  dock = new Dock($("tabs"), "looks");
+
+  /**
+   * The image: `{ name, width, height, fullWidth, fullHeight, space,
+   * file }`. The full size is the file's, larger than the size
+   * developed if the pixel budget reduced it.
+   */
   scene;
+
+  /** The most pixels of an image to develop; 0 for all of them. */
+  budget = 0;
 
   /** What the last full-size render took: a frame without data. */
   lastExport;
@@ -75,6 +123,16 @@ class Darkroom {
   /** The timer that waits for the controls to rest. */
   #timer;
 
+  /** What slow work is going on, in words; a render taking long. */
+  #doing = null;
+  #slow = false;
+
+  /** A file is being read: if the engine dies now, it was too much. */
+  #opening = false;
+
+  /** `?cpu` was asked for. */
+  #forceCpu = false;
+
   // -------------------------------------------------------------------
   // Start
   // -------------------------------------------------------------------
@@ -82,11 +140,16 @@ class Darkroom {
   /** Start the engine, fill the page, develop the first picture. */
   async start() {
     const options = new URLSearchParams(location.search);
+    this.#forceCpu = options.has("cpu");
 
-    const started = await this.engine.call("start", options.has("cpu"));
+    const started = await this.engine.call("start", this.#forceCpu);
     this.catalog = started.catalog;
     this.backend = started.backend;
     this.#announce(started);
+
+    const limit = COARSE.matches ? TOUCH_MEGAPIXELS[this.backend] : 0;
+    this.budget = Math.round(1e6 * Number(options.get("megapixels") ?? limit));
+    this.engine.onCrash = () => this.#recover();
 
     this.controls = new Controls(
       $("controls"),
@@ -95,11 +158,11 @@ class Darkroom {
       (path) => this.#edited(path),
     );
     this.#fillLooks();
-    this.#fillMenus(Number(options.get("side") ?? PREVIEW[this.backend]));
+    this.#fillMenus(Number(options.get("side") ?? this.#preview()));
     this.#wire();
 
     await this.sample();
-    await this.choose(options.get("look") ?? FIRST_LOOK);
+    this.choose(options.get("look") ?? FIRST_LOOK);
   }
 
   /** Say what renders. */
@@ -115,9 +178,22 @@ class Darkroom {
     $("backend").dataset.backend = backend;
   }
 
+  /**
+   * The preview size to start with: the backend's, or on the GPU the
+   * next one up if the picture's room has more pixels than that.
+   */
+  #preview() {
+    const room = $("viewport").getBoundingClientRect();
+    const pixels = devicePixelRatio * Math.max(room.width, room.height);
+    const sharp = this.backend === "gpu" && pixels > PREVIEW.gpu;
+
+    return sharp ? SHARP : PREVIEW[this.backend];
+  }
+
   /** List the presets. */
   #fillLooks() {
-    for (const { id, name, description } of this.catalog.presets) {
+    for (const { id, recipe } of this.catalog.presets) {
+      const { name, description } = recipe;
       const item = document.createElement("li");
       const button = document.createElement("button");
       const title = document.createElement("strong");
@@ -180,11 +256,29 @@ class Darkroom {
       this.#guarded(() => this.#resized());
     });
 
-    $("zoom").addEventListener("click", () => this.#toggle("actual", "zoom"));
+    $("zoom").addEventListener("click", () => this.viewer.toggleZoom());
+    this.viewer.onZoom = (zoomed) => {
+      $("zoom").classList.toggle("on", zoomed);
+    };
     $("compare").addEventListener("click", () => {
-      this.#toggle("comparing", "compare");
+      this.viewer.comparing = !this.viewer.comparing;
+      $("compare").classList.toggle("on", this.viewer.comparing);
     });
     $("download").addEventListener("click", () => this.download());
+
+    // What a cursor reads by hovering, a finger reads by touching
+    $("readout").addEventListener("click", (event) => {
+      const tip = event.target.closest("[title]")?.title;
+      if (COARSE.matches && tip) {
+        this.#notify(tip);
+      }
+    });
+    $("note").addEventListener("click", () => {
+      $("note").classList.toggle("open");
+    });
+    $("notice-close").addEventListener("click", () => {
+      $("notice").hidden = true;
+    });
 
     $("copy-recipe").addEventListener("click", () => {
       navigator.clipboard.writeText($("recipe").textContent);
@@ -229,20 +323,22 @@ class Darkroom {
     });
   }
 
-  /** Flip a switch of the viewer and the button that shows it. */
-  #toggle(property, button) {
-    this.viewer[property] = !this.viewer[property];
-    $(button).classList.toggle("on", this.viewer[property]);
-  }
-
   // -------------------------------------------------------------------
   // The recipe
   // -------------------------------------------------------------------
 
-  /** Start over from a preset. */
-  async choose(id) {
-    await this.#guarded(async () => {
-      this.recipe = await this.engine.call("preset", id);
+  /**
+   * Start over from a preset. Its recipe came with the catalog: the
+   * page answers at once, even while the engine is busy rendering.
+   */
+  choose(id) {
+    return this.#guarded(() => {
+      const preset = this.catalog.presets.find((look) => look.id === id);
+      if (!preset) {
+        throw new Error(`no look called ${id}`);
+      }
+
+      this.recipe = structuredClone(preset.recipe);
       this.look = id;
       this.#adopt();
     });
@@ -273,7 +369,7 @@ class Darkroom {
       this.recipe.description = "";
     }
 
-    this.#schedule(SETTLE_MS);
+    this.#schedule(SETTLE_MS[this.backend]);
   }
 
   // -------------------------------------------------------------------
@@ -304,8 +400,18 @@ class Darkroom {
     }
 
     await this.#busy(`Reading ${file.name}…`, async () => {
-      const bytes = await file.arrayBuffer();
-      const scene = await this.engine.call("showFile", bytes, $("space").value);
+      this.#opening = true;
+      const scene = await this.engine
+        .call(
+          "showFile",
+          await file.arrayBuffer(),
+          file.type,
+          $("space").value,
+          this.budget,
+        )
+        .finally(() => {
+          this.#opening = false;
+        });
       const name = file.name.replace(/\.[^.]+$/, "");
 
       await this.#show({ ...scene, name, file });
@@ -325,7 +431,25 @@ class Darkroom {
     $("space").disabled = scene.file === null;
     $("space").title = `Colour space of the image: ${scene.space}`;
 
+    this.#reduced(scene);
     await this.#resized();
+  }
+
+  /** Say so if the pixel budget made the scene smaller than its file. */
+  #reduced({ name, width, height, fullWidth, fullHeight }) {
+    if (fullWidth === width) {
+      $("notice").hidden = true;
+      return;
+    }
+
+    const blocks = Math.round(fullWidth / width);
+    this.#notify(
+      `${name} is ${megapixels(fullWidth, fullHeight)}, over the limit ` +
+        `of ${this.budget / 1e6} MP kept for this device's memory. It is ` +
+        `developed at ${width} × ${height}, every ${blocks} × ${blocks} ` +
+        `pixels averaged: the same frame of film, sampled coarser. ` +
+        `?megapixels= in the address sets the limit.`,
+    );
   }
 
   /** The preview's size changed, with the scene or by the menu. */
@@ -369,11 +493,16 @@ class Darkroom {
 
     do {
       this.#stale = false;
+
+      // The slow path says it is at work; the fast one just shows
+      const slow = setTimeout(() => this.#feedback(true), SLOW_MS);
       await this.#guarded(() => this.#render());
+      clearTimeout(slow);
     } while (this.#stale);
 
     this.#developing = false;
     document.body.classList.remove("developing");
+    this.#feedback(false);
   }
 
   /** One render of the preview, and everything that describes it. */
@@ -385,7 +514,7 @@ class Darkroom {
 
     const frame = await this.engine.call("render", recipe, this.#side());
     this.viewer.showAfter(frame);
-    $("veil").hidden = true;
+    this.#feedback(false);
 
     $("timing").textContent =
       `plan ${ms(frame.planMs)} · render ${ms(frame.renderMs)}`;
@@ -412,14 +541,33 @@ class Darkroom {
       `${scene} ▸ ${width} × ${height} ▸ ${space}`;
   }
 
-  /** Render at full size and save the PNG. */
+  /**
+   * Render at full size and hand over the PNG: saved at once at a
+   * desk, offered to the share sheet on glass (which wants a touch of
+   * its own to open, so the file waits in a notice).
+   */
   async download() {
     const recipe = structuredClone(this.recipe);
 
     await this.#busy("Developing at full size…", async () => {
       const { data, ...took } = await this.engine.call("exportPng", recipe);
       const name = `${this.scene.name}-${this.look ?? "look"}.png`;
-      save(new Blob([data], { type: "image/png" }), name);
+      const file = new File([data], name, { type: "image/png" });
+
+      if (sharesFiles()) {
+        const megabytes = (file.size / 2 ** 20).toFixed(0);
+
+        this.#notify(
+          `${name} is ready: ${took.width} × ${took.height}, ` +
+            `${megabytes} MB.`,
+          {
+            "Share…": () => this.#share(file),
+            "Save to Files": () => save(file, name),
+          },
+        );
+      } else {
+        save(file, name);
+      }
 
       this.lastExport = took;
       $("edge-bottom").textContent =
@@ -446,14 +594,82 @@ class Darkroom {
 
   /** Run slow `work` under a veil that says what is going on. */
   async #busy(message, work) {
-    $("veil").textContent = message;
-    $("veil").hidden = false;
+    this.#doing = message;
+    this.#feedback();
     document.body.classList.add("busy");
 
     await this.#guarded(work);
 
+    this.#doing = null;
+    this.#feedback();
     document.body.classList.remove("busy");
-    $("veil").hidden = !$("picture").hidden;
+  }
+
+  /**
+   * Say on the picture what is taking time, if anything is: slow
+   * work by its name, a render once it runs long (`slow`).
+   */
+  #feedback(slow = this.#slow) {
+    this.#slow = slow;
+
+    const message = this.#doing ?? (slow ? "Developing…" : null);
+    if (message) {
+      $("veil").textContent = message;
+    }
+
+    // With no picture yet, the veil is all there is to look at
+    $("veil").hidden = !message && !$("picture").hidden;
+  }
+
+  /**
+   * Put a notice under the picture: `text`, and a button per entry
+   * of `actions` (label → what it does). It stays until dismissed.
+   */
+  #notify(text, actions = {}) {
+    const buttons = Object.entries(actions).map(([label, act]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", act);
+
+      return button;
+    });
+
+    $("notice-text").textContent = text;
+    $("notice-actions").replaceChildren(...buttons);
+    $("notice").hidden = false;
+  }
+
+  /** Offer `file` to the system's share sheet. */
+  async #share(file) {
+    await this.#guarded(async () => {
+      try {
+        await navigator.share({ files: [file] });
+      } catch (error) {
+        // Closing the sheet is an answer, not a failure
+        if (error.name !== "AbortError") {
+          throw error;
+        }
+      }
+    });
+  }
+
+  /**
+   * The engine crashed, out of memory as a rule, and a fresh one
+   * waits: start it and show it a scene again. The file that was
+   * open, unless reading it was what the engine died of.
+   */
+  async #recover() {
+    const file = this.#opening ? null : this.scene?.file;
+
+    await this.#guarded(() => this.engine.call("start", this.#forceCpu));
+    await (file ? this.open(file) : this.sample());
+
+    this.#notify(
+      "The engine crashed, out of memory most likely, and was " +
+        "restarted. A smaller image or preview will fit; ?megapixels= " +
+        "in the address caps what is developed.",
+    );
   }
 }
 

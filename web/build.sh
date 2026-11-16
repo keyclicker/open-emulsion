@@ -57,7 +57,8 @@ wasm_bindgen --target web --no-typescript --out-dir web/dist/pkg \
 # The page
 # ---------------------------------------------------------------------
 
-cp web/index.html web/style.css web/*.js web/*.svg web/dist/
+cp web/index.html web/style.css web/*.js web/*.svg web/*.png \
+    web/manifest.json web/dist/
 
 wasm=web/dist/pkg/emulsion_web_bg.wasm
 echo "built web/dist ($(($(wc -c < "$wasm") / 1024)) KiB of wasm)"

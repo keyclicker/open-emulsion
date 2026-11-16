@@ -61,6 +61,17 @@ need naming: `CARGO=cargo-1.97 WASM_LD=wasm-ld-22 web/build.sh`.
 Chromium on Linux keeps WebGPU behind
 `--enable-unsafe-webgpu --enable-features=Vulkan`.
 
+On a tablet the panels share a dock beside or under the picture, and
+fingers get targets their size. Pinch to zoom, drag to pan, double
+tap for 1:1, hold to see the scene; sliders move by as much as the
+finger does. A finished PNG goes to the share sheet. To spare a
+tablet's memory, an image over 12 megapixels (6 on the CPU) is
+averaged in whole blocks until it fits, and the page says so:
+`?megapixels=` in the URL sets the limit, 0 lifts it. Images the
+engine does not decode itself (HEIC, WebP, AVIF) are decoded by the
+browser, in 8 bits. Added to a home screen, the page is a full-screen
+app.
+
 ## What a look is made of
 
 | Recipe field            | What it does                                              |

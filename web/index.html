@@ -2,10 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f0e0d">
+  <meta name="color-scheme" content="dark">
   <title>open-emulsion</title>
 
+  <!-- Added to a home screen, the page is a full-screen app -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="open-emulsion">
+  <meta name="apple-mobile-web-app-status-bar-style"
+        content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+
+  <!-- The two PNGs are favicon.svg on its own dark, 180 and 512 px -->
   <link rel="icon" href="favicon.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+
   <link rel="stylesheet" href="style.css">
   <script type="module" src="main.js"></script>
 </head>
@@ -21,7 +35,7 @@
       Film emulation computed from the manufacturers' own measurements
     </p>
 
-    <dl class="readout">
+    <dl class="readout" id="readout">
       <div title="What executes the pipeline in this browser">
         <dt>Backend</dt>
         <dd id="backend">starting</dd>
@@ -37,29 +51,36 @@
     </dl>
   </header>
 
+  <!-- A wide window shows the three panels around the stage. A narrow -->
+  <!-- one docks them: one at a time, picked by the tabs, or none.     -->
+
   <main class="bench">
     <!-- =========================================================== -->
-    <!-- Looks: the presets, and the recipe as text                  -->
+    <!-- Looks: the presets                                          -->
     <!-- =========================================================== -->
 
     <aside class="panel looks">
       <h2>Looks</h2>
       <ol class="look-list" id="looks"></ol>
-
-      <section class="recipe">
-        <h2>
-          Recipe
-          <span class="actions">
-            <button type="button" id="copy-recipe">Copy</button>
-            <button type="button" id="save-recipe">Save .toml</button>
-          </span>
-        </h2>
-        <pre id="recipe"></pre>
-        <p class="hint">
-          <code>emulsion render in.exr -o out.png --recipe look.toml</code>
-        </p>
-      </section>
     </aside>
+
+    <!-- =========================================================== -->
+    <!-- Recipe: the look as text                                    -->
+    <!-- =========================================================== -->
+
+    <section class="panel recipe">
+      <h2>
+        Recipe
+        <span class="actions">
+          <button type="button" id="copy-recipe">Copy</button>
+          <button type="button" id="save-recipe">Save .toml</button>
+        </span>
+      </h2>
+      <pre id="recipe"></pre>
+      <p class="hint">
+        <code>emulsion render in.exr -o out.png --recipe look.toml</code>
+      </p>
+    </section>
 
     <!-- =========================================================== -->
     <!-- Stage: the picture, between two edges of film               -->
@@ -85,13 +106,22 @@
 
       <p class="error" id="error" hidden></p>
 
+      <!-- Something to know, or to do with a finished file -->
+      <div class="notice" id="notice" hidden>
+        <p id="notice-text"></p>
+        <span class="actions" id="notice-actions"></span>
+        <button type="button" id="notice-close" aria-label="Dismiss">
+          &times;
+        </button>
+      </div>
+
       <div class="toolbar">
         <button type="button" id="open"
                 title="An image (PNG, JPEG, TIFF, OpenEXR) or a recipe .toml">
           Open&hellip;
         </button>
         <input type="file" id="file" hidden
-               accept="image/png,image/jpeg,image/tiff,.tif,.tiff,.exr">
+               accept="image/*,.tif,.tiff,.exr,.toml">
         <button type="button" id="sample">Test chart</button>
 
         <select id="space" title="Colour space of the image file"></select>
@@ -99,7 +129,7 @@
                 title="Preview size: its longer side, in pixels"></select>
 
         <button type="button" id="zoom"
-                title="Fit the window, or one pixel per screen pixel (Z)">
+                title="One pixel per screen pixel, or fit (Z, double tap)">
           1:1
         </button>
         <button type="button" id="compare"
@@ -110,17 +140,27 @@
                 title="Render at the image's full size, 16-bit PNG">
           Download PNG
         </button>
-      </div>
 
-      <p class="note">
-        <strong>Feed it scene-linear images:</strong> linear EXR or TIFF
-        from a raw developer with no tone curve. Film is the tone curve.
-        A JPEG already has a camera's curve baked in; it works, with
-        contrast stacked on contrast. Previews are the same frame of
-        film sampled coarser, so grain and halos keep their size on the
-        film.
-      </p>
+        <p class="note" id="note">
+          <strong>Feed it scene-linear images:</strong> linear EXR or
+          TIFF from a raw developer with no tone curve. Film is the
+          tone curve. A JPEG already has a camera's curve baked in; it
+          works, with contrast stacked on contrast. Previews are the
+          same frame of film sampled coarser, so grain and halos keep
+          their size on the film.
+        </p>
+      </div>
     </section>
+
+    <!-- =========================================================== -->
+    <!-- The dock's tabs: narrow windows only                        -->
+    <!-- =========================================================== -->
+
+    <nav class="tabs" id="tabs" aria-label="Panels">
+      <button type="button" data-sheet="looks">Looks</button>
+      <button type="button" data-sheet="adjust">Adjust</button>
+      <button type="button" data-sheet="recipe">Recipe</button>
+    </nav>
 
     <!-- =========================================================== -->
     <!-- Controls: the recipe, field by field (built by controls.js) -->
@@ -130,8 +170,14 @@
       <form id="controls" autocomplete="off"></form>
 
       <p class="explain" id="explain">
-        Hover a control to read what it does. Double-click its name to
-        put it back to its default.
+        <span class="by-mouse">
+          Hover a control to read what it does. Double-click its name
+          to put it back to its default.
+        </span>
+        <span class="by-touch">
+          Touch a control to read what it does. &#8634; puts it back to
+          its default.
+        </span>
       </p>
     </aside>
   </main>

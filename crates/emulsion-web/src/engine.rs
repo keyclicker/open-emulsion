@@ -14,7 +14,8 @@ use emulsion_gpu::Renderer;
 // there is not
 use web_time::Instant;
 
-use crate::{Error, codec};
+use crate::Error;
+use crate::codec::{self, Decoded};
 
 /// Colour space of everything shown: the page's canvas is sRGB.
 const OUTPUT: &str = "srgb";
@@ -35,14 +36,27 @@ enum Backend {
 
 /// The image being developed.
 struct Scene {
-    /// Scene-linear, at full size.
+    /// Scene-linear, as large as the budget it was read under let it.
     image: Image,
+    /// Width and height it has in its file, pixels.
+    full: (usize, usize),
     /// Colour space of `image`.
     space: RgbSpace,
     /// That space as it was spelled, e.g. `linear-srgb`.
     spelling: String,
     /// The last reduced copy asked for, and its block size.
     reduced: Option<(usize, Image)>,
+}
+
+/// What the scene is.
+pub struct Shown<'a> {
+    /// Width and height as developed, pixels.
+    pub size: (usize, usize),
+    /// Width and height in the file, pixels: larger than `size` if
+    /// the pixel budget reduced it.
+    pub full: (usize, usize),
+    /// Colour space as it was spelled, e.g. `linear-srgb`.
+    pub space: &'a str,
 }
 
 /// A finished render and what it took.
@@ -115,54 +129,71 @@ impl Engine {
     // -----------------------------------------------------------------
 
     /// Make the engine's own test chart the scene, `width` pixels
-    /// wide. Its size in pixels.
-    pub fn show_chart(
-        &mut self,
-        width: usize,
-    ) -> Result<(usize, usize), Error> {
+    /// wide.
+    pub fn show_chart(&mut self, width: usize) -> Result<(), Error> {
         let space = RgbSpace::parse(CHART)?;
         let image = chart::chart(self.library(), &space, width)?;
+        let full = (image.width, image.height);
 
-        Ok(self.show(image, space, CHART))
+        self.show(Decoded { image, full }, space, CHART);
+        Ok(())
     }
 
-    /// Make an image file the scene. Its size in pixels.
+    /// Make an image file the scene.
     ///
     /// `space` names the colour space the file is in; `None` leaves
-    /// it to [`codec::default_space`].
+    /// it to [`codec::default_space`]. `budget` is the most pixels to
+    /// hold of it, 0 for all: see [`codec::reduction`].
     pub fn show_file(
         &mut self,
         bytes: &[u8],
         space: Option<&str>,
-    ) -> Result<(usize, usize), Error> {
+        budget: usize,
+    ) -> Result<(), Error> {
         let spelling = space.unwrap_or_else(|| codec::default_space(bytes));
         let space = RgbSpace::parse(spelling)?;
-        let image = codec::decode(bytes, &space)?;
+        let decoded = codec::decode(bytes, &space, budget)?;
 
-        Ok(self.show(image, space, spelling))
+        self.show(decoded, space, spelling);
+        Ok(())
     }
 
-    /// Replace the scene. Its size in pixels.
-    fn show(
+    /// Make pixels a browser decoded the scene: 8-bit RGBA, in the
+    /// colour space of its canvas. `budget` as in
+    /// [`Engine::show_file`].
+    pub fn show_pixels(
         &mut self,
-        image: Image,
-        space: RgbSpace,
-        spelling: &str,
-    ) -> (usize, usize) {
-        let size = (image.width, image.height);
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+        budget: usize,
+    ) -> Result<(), Error> {
+        let space = RgbSpace::parse(OUTPUT)?;
+        let decoded = codec::from_rgba(width, height, rgba, &space, budget)?;
+
+        self.show(decoded, space, OUTPUT);
+        Ok(())
+    }
+
+    /// Replace the scene.
+    fn show(&mut self, decoded: Decoded, space: RgbSpace, spelling: &str) {
         self.scene = Some(Scene {
-            image,
+            image: decoded.image,
+            full: decoded.full,
             space,
             spelling: spelling.to_owned(),
             reduced: None,
         });
-
-        size
     }
 
-    /// The colour space the scene is in, as it was spelled.
-    pub fn space(&self) -> Option<&str> {
-        self.scene.as_ref().map(|scene| scene.spelling.as_str())
+    /// What the scene is: its size, the size it has in its file, and
+    /// its colour space as it was spelled.
+    pub fn shown(&self) -> Option<Shown<'_>> {
+        self.scene.as_ref().map(|scene| Shown {
+            size: (scene.image.width, scene.image.height),
+            full: scene.full,
+            space: &scene.spelling,
+        })
     }
 
     // -----------------------------------------------------------------

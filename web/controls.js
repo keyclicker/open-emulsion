@@ -10,6 +10,18 @@ const KIND_TITLES = {
   paper: "Paper",
 };
 
+/** Whether the main pointer is a finger: sliders then follow it. */
+const COARSE = matchMedia("(pointer: coarse)");
+
+/** `value` on a slider's scale: within its range, on one of its steps. */
+function snap(value, { min, max, step }) {
+  const steps = Math.round((value - min) / step);
+  const digits = (String(step).split(".")[1] ?? "").length;
+  const snapped = Number((min + steps * step).toFixed(digits));
+
+  return Math.min(max, Math.max(min, snapped));
+}
+
 /** Make an element with properties and children. */
 function el(tag, properties = {}, ...children) {
   const node = Object.assign(document.createElement(tag), properties);
@@ -17,6 +29,26 @@ function el(tag, properties = {}, ...children) {
 
   return node;
 }
+
+/** A menu entry. */
+function option(value, textContent = value) {
+  return el("option", { value, textContent });
+}
+
+/**
+ * Show `value` in a menu. One the menu does not list (a frame width
+ * in mm, a light typed in) is listed first.
+ */
+function choose(menu, value) {
+  if (![...menu.options].some((entry) => entry.value === value)) {
+    menu.prepend(option(value));
+  }
+
+  menu.value = value;
+}
+
+/** The menu entry of a text field that asks for a value to type in. */
+const OTHER = "";
 
 /** The controls of one recipe. */
 export class Controls {
@@ -91,7 +123,17 @@ export class Controls {
   /** One field: its name, its control, its value in words. */
   #row(field) {
     const { input, control } = this.#control(field);
-    const name = el("span", { className: "name", textContent: field.label });
+    const reset = el("button", {
+      type: "button",
+      className: "reset",
+      title: "Back to its default",
+    });
+    const name = el(
+      "span",
+      { className: "name" },
+      el("span", { className: "label", textContent: field.label }),
+      reset,
+    );
     const value = el("output");
     const row = el(
       "div",
@@ -113,10 +155,14 @@ export class Controls {
     row.addEventListener("pointerenter", explain);
     row.addEventListener("focusin", explain);
 
-    // Back to "as the data says"
+    // Back to "as the data says": its mark, or twice on the name
+    const usual = () => {
+      this.#edit(field, read(this.#catalog.defaults, field.path));
+    };
+    reset.addEventListener("click", usual);
     name.addEventListener("dblclick", (event) => {
       event.preventDefault();
-      this.#edit(field, read(this.#catalog.defaults, field.path));
+      usual();
     });
 
     this.#bindings.push({ field, row, input, value });
@@ -150,17 +196,67 @@ export class Controls {
   #range(field) {
     const { min, max, step } = field;
     const input = el("input", { type: "range", min, max, step });
+    const track = el("span", { className: "slide" }, input);
 
     input.addEventListener("input", () => {
       this.#edit(field, Number(input.value));
     });
+    this.#follow(track, input, field);
 
-    return { input, control: input };
+    return { input, control: track };
   }
 
-  /** A whole number. */
+  /**
+   * Under a finger a slider moves by as much as the finger does, from
+   * where it stands: a touch that lands on it changes nothing, and
+   * one that goes up or down scrolls the panel (`touch-action` in
+   * `style.css`). A mouse keeps the browser's own slider.
+   */
+  #follow(track, input, field) {
+    let from = null;
+
+    track.addEventListener("pointerdown", (event) => {
+      if (!COARSE.matches) {
+        return;
+      }
+
+      track.setPointerCapture(event.pointerId);
+      from = { x: event.clientX, value: Number(input.value) };
+    });
+    track.addEventListener("pointermove", (event) => {
+      if (!from) {
+        return;
+      }
+
+      const travel = (event.clientX - from.x) / track.clientWidth;
+      const value = from.value + travel * (field.max - field.min);
+      this.#edit(field, snap(value, field));
+    });
+
+    const release = () => {
+      from = null;
+    };
+    track.addEventListener("pointerup", release);
+    track.addEventListener("pointercancel", release);
+
+    // A finger resting on the track is about to slide, not asking
+    // for a menu
+    track.addEventListener("contextmenu", (event) => {
+      if (COARSE.matches) {
+        event.preventDefault();
+      }
+    });
+  }
+
+  /** A whole number: a keypad of digits on glass. */
   #number(field) {
-    const input = el("input", { type: "number", min: 0, step: 1 });
+    const input = el("input", {
+      type: "number",
+      min: 0,
+      step: 1,
+      inputMode: "numeric",
+      enterKeyHint: "done",
+    });
 
     input.addEventListener("change", () => {
       this.#edit(field, Math.max(0, Math.round(Number(input.value))));
@@ -169,27 +265,80 @@ export class Controls {
     return { input, control: input };
   }
 
-  /** Free text with suggestions. Empty is the default. */
+  /**
+   * A name out of the usual ones, or any other: a menu, and a box to
+   * type in that only "Other…" brings up (on glass a box is a
+   * keyboard over the picture). Typed empty is the default.
+   */
   #text(field) {
-    const list = el(
-      "datalist",
-      { id: `suggest-${field.path}` },
-      ...field.suggestions.map((value) => el("option", { value })),
+    const menu = el(
+      "select",
+      {},
+      ...field.suggestions.map((value) => option(value)),
+      option(OTHER, "Other…"),
     );
-    const input = el("input", { type: "text", spellcheck: false });
-    input.setAttribute("list", list.id);
+    const box = el("input", {
+      type: "text",
+      hidden: true,
+      spellcheck: false,
+      autocapitalize: "off",
+      enterKeyHint: "done",
+    });
+    box.setAttribute("autocorrect", "off");
+    box.setAttribute("aria-label", field.label);
 
-    input.addEventListener("change", () => {
-      const fallback = read(this.#catalog.defaults, field.path);
-      this.#edit(field, input.value.trim() || fallback);
+    // The box takes the menu's place while it is typed in
+    const swap = (typing) => {
+      menu.hidden = typing;
+      box.hidden = !typing;
+    };
+
+    menu.addEventListener("change", () => {
+      if (menu.value !== OTHER) {
+        this.#edit(field, menu.value);
+        return;
+      }
+
+      box.value = read(this.#recipe, field.path);
+      swap(true);
+      box.focus();
+      box.select();
     });
 
-    return { input, control: el("span", { className: "text" }, input, list) };
+    // Back to the menu, showing what the recipe says
+    const close = () => {
+      swap(false);
+      choose(menu, read(this.#recipe, field.path));
+    };
+    const commit = () => {
+      const fallback = read(this.#catalog.defaults, field.path);
+      this.#edit(field, box.value.trim() || fallback);
+      close();
+    };
+
+    box.addEventListener("change", commit);
+    box.addEventListener("blur", close);
+    box.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        commit();
+      }
+
+      // Escape leaves the field as it was, whatever was typed
+      if (event.key === "Escape") {
+        box.value = read(this.#recipe, field.path);
+        close();
+      }
+    });
+
+    return {
+      input: menu,
+      control: el("span", { className: "text" }, menu, box),
+    };
   }
 
   /** A few options, as buttons. */
   #choice(field) {
-    const input = el("span", { className: "choice" });
+    const input = el("span", { className: "segments" });
 
     for (const option of field.options) {
       const button = el("button", { type: "button", textContent: option });
@@ -212,9 +361,6 @@ export class Controls {
 
   /** The entries of a menu. */
   #options(field) {
-    const option = (value, textContent = value) =>
-      el("option", { value, textContent });
-
     switch (field.kind) {
       case "format":
         return this.#catalog.formats.map(({ name, width_mm, height_mm }) =>
@@ -247,7 +393,8 @@ export class Controls {
 
   /** The user set `field` to `value`. */
   #edit(field, value) {
-    if (value === undefined || Number.isNaN(value)) {
+    const same = value === read(this.#recipe, field.path);
+    if (value === undefined || Number.isNaN(value) || same) {
       return;
     }
 
@@ -271,19 +418,20 @@ export class Controls {
         }
         break;
 
-      case "range":
+      case "range": {
+        const share = (current - field.min) / (field.max - field.min);
+
         input.value = current;
+        input.style.setProperty("--fill", `${100 * share}%`);
         value.textContent = field.show(current);
         break;
+      }
 
       case "format":
       case "stock":
       case "select":
-        // A value the menu does not list (a frame width in mm, say)
-        if (![...input.options].some((o) => o.value === current)) {
-          input.append(el("option", { value: current, textContent: current }));
-        }
-        input.value = current;
+      case "text":
+        choose(input, current);
         break;
 
       default:

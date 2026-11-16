@@ -7,7 +7,7 @@ use emulsion_core::Image;
 use emulsion_core::colorimetry::RgbSpace;
 use image::{
     DynamicImage, ImageBuffer, ImageDecoder, ImageError, ImageFormat,
-    ImageReader, Rgb,
+    ImageReader, Rgb, RgbaImage,
 };
 
 use crate::Error;
@@ -21,12 +21,29 @@ pub fn default_space(bytes: &[u8]) -> &'static str {
     }
 }
 
+/// Rows turned to float at a time while a picture is read: a strip,
+/// not the whole picture, is held in two forms at once.
+const STRIP_ROWS: usize = 256;
+
+/// A picture read for the engine.
+pub struct Decoded {
+    /// Scene-linear, within the pixel budget it was read under.
+    pub image: Image,
+    /// Width and height it has in the file, pixels.
+    pub full: (usize, usize),
+}
+
 /// Decode an image file (PNG, JPEG, TIFF or OpenEXR) as scene-linear
 /// RGB in `space`'s primaries.
 ///
 /// Code values go through the space's transfer curve, as the command
-/// line does it. A camera's orientation tag is applied.
-pub fn decode(bytes: &[u8], space: &RgbSpace) -> Result<Image, Error> {
+/// line does it. A camera's orientation tag is applied. See
+/// [`reduction`] on `budget`.
+pub fn decode(
+    bytes: &[u8],
+    space: &RgbSpace,
+    budget: usize,
+) -> Result<Decoded, Error> {
     let mut decoder = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(ImageError::IoError)?
@@ -35,19 +52,80 @@ pub fn decode(bytes: &[u8], space: &RgbSpace) -> Result<Image, Error> {
 
     let mut decoded = DynamicImage::from_decoder(decoder)?;
     decoded.apply_orientation(orientation);
-    let decoded = decoded.into_rgb32f();
 
-    let (width, height) = decoded.dimensions();
-    let pixels = decoded
-        .pixels()
-        .map(|p| p.0.map(|v| space.encoding.decode(v as f64) as f32))
-        .collect();
+    Ok(linear(&decoded, space, budget))
+}
 
-    Ok(Image {
-        width: width as usize,
-        height: height as usize,
-        pixels,
-    })
+/// Take 8-bit RGBA pixels, as a browser decodes the formats this
+/// crate does not (HEIC, WebP, AVIF), as scene-linear RGB in
+/// `space`'s primaries. Alpha is dropped. See [`reduction`] on
+/// `budget`.
+pub fn from_rgba(
+    width: u32,
+    height: u32,
+    rgba: Vec<u8>,
+    space: &RgbSpace,
+    budget: usize,
+) -> Result<Decoded, Error> {
+    let pixels =
+        RgbaImage::from_raw(width, height, rgba).ok_or(Error::Pixels)?;
+
+    Ok(linear(&DynamicImage::ImageRgba8(pixels), space, budget))
+}
+
+/// Side of the blocks a `width × height` picture is averaged in to
+/// hold at most `budget` pixels: 1 leaves it whole, and so does a
+/// budget of 0.
+///
+/// A device with little memory develops a large picture as the same
+/// frame of film sampled coarser, rather than not at all.
+pub fn reduction(width: usize, height: usize, budget: usize) -> usize {
+    let fits = |factor: &usize| {
+        budget == 0
+            || width.div_ceil(*factor) * height.div_ceil(*factor) <= budget
+    };
+
+    (1..).find(fits).expect("one pixel fits any budget")
+}
+
+/// A decoded picture as scene-linear RGB, reduced to `budget` pixels.
+///
+/// Strip by strip: the picture as decoded (three bytes a pixel for a
+/// JPEG) and its float form (twelve) never both exist whole.
+fn linear(decoded: &DynamicImage, space: &RgbSpace, budget: usize) -> Decoded {
+    let (width, height) = (decoded.width() as usize, decoded.height() as usize);
+    let factor = reduction(width, height, budget);
+
+    // Whole blocks per strip: strips reduce as the picture would
+    let strip_rows = factor * (STRIP_ROWS / factor).max(1);
+    let reduced = (width.div_ceil(factor), height.div_ceil(factor));
+
+    let mut pixels = Vec::with_capacity(reduced.0 * reduced.1);
+    for top in (0..height).step_by(strip_rows) {
+        let rows = strip_rows.min(height - top);
+        let strip = decoded
+            .crop_imm(0, top as u32, width as u32, rows as u32)
+            .into_rgb32f();
+
+        let strip = Image {
+            width,
+            height: rows,
+            pixels: strip
+                .pixels()
+                .map(|p| p.0.map(|v| space.encoding.decode(v as f64) as f32))
+                .collect(),
+        };
+        pixels.extend(strip.downsample(factor).pixels);
+    }
+
+    Decoded {
+        image: Image {
+            width: reduced.0,
+            height: reduced.1,
+            pixels,
+        },
+        full: (width, height),
+    }
 }
 
 /// Encoded RGB as the 8-bit RGBA a canvas takes, opaque.
@@ -96,7 +174,7 @@ mod tests {
         let file = png16(&image).unwrap();
 
         let linear = RgbSpace::parse("linear-srgb").unwrap();
-        let back = decode(&file, &linear).unwrap();
+        let back = decode(&file, &linear, 0).unwrap().image;
         assert_eq!((back.width, back.height), (64, 3));
 
         let pairs = back.pixels.iter().flatten().zip(image.quantized(65535.0));
@@ -112,8 +190,49 @@ mod tests {
         assert_eq!(default_space(&file), "srgb");
 
         let srgb = RgbSpace::parse(default_space(&file)).unwrap();
-        let image = decode(&file, &srgb).unwrap();
+        let image = decode(&file, &srgb, 0).unwrap().image;
         assert!((image.pixels[0][0] - 0.2140).abs() < 1e-3);
+    }
+
+    /// A budget reduces by the smallest whole factor that fits.
+    #[test]
+    fn budgets_pick_the_smallest_reduction() {
+        assert_eq!(reduction(6000, 4000, 0), 1);
+        assert_eq!(reduction(4000, 3000, 12_000_000), 1);
+        assert_eq!(reduction(6000, 4000, 12_000_000), 2);
+        assert_eq!(reduction(8064, 6048, 12_000_000), 3);
+    }
+
+    /// A picture read under a budget is the whole picture averaged
+    /// in blocks, strips or no strips, and remembers its full size.
+    #[test]
+    fn reading_under_a_budget_averages_blocks() {
+        let tall = Image::from_fn(7, 2 * STRIP_ROWS + 5, |x, y| {
+            [x as f32 / 7.0, (y % 97) as f32 / 97.0, 0.25]
+        });
+        let file = png16(&tall).unwrap();
+        let linear = RgbSpace::parse("linear-srgb").unwrap();
+
+        // 7 × 517 pixels: only blocks of three fit 560
+        let whole = decode(&file, &linear, 0).unwrap();
+        let reduced = decode(&file, &linear, 560).unwrap();
+
+        assert_eq!(whole.full, (7, 2 * STRIP_ROWS + 5));
+        assert_eq!(reduced.full, whole.full);
+        assert!(reduced.image == whole.image.downsample(3));
+    }
+
+    /// Browser pixels go through the same curve as a file's.
+    #[test]
+    fn browser_pixels_are_decoded_like_files() {
+        let srgb = RgbSpace::parse("srgb").unwrap();
+        let rgba = vec![128, 128, 128, 255, 255, 0, 0, 7];
+
+        let image = from_rgba(2, 1, rgba, &srgb, 0).unwrap().image;
+        assert!((image.pixels[0][1] - 0.2158).abs() < 1e-3);
+        assert_eq!(image.pixels[1], [1.0, 0.0, 0.0]);
+
+        assert!(from_rgba(2, 2, vec![0; 3], &srgb, 0).is_err());
     }
 
     /// Canvas bytes are opaque RGBA, clipped to the 8-bit range.

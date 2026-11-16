@@ -40,6 +40,10 @@ pub enum Error {
     #[error("recipe: {0}")]
     Recipe(#[from] serde_json::Error),
 
+    /// Pixels handed over with a size they do not fill.
+    #[error("pixel data does not match its width and height")]
+    Pixels,
+
     /// A render asked for before any image was shown.
     #[error("no image to develop yet")]
     NoScene,
@@ -114,6 +118,11 @@ pub struct Scene {
     pub width: u32,
     /// Height, pixels.
     pub height: u32,
+    /// Width it has in its file: more than `width` if the pixel
+    /// budget reduced it.
+    pub full_width: u32,
+    /// Height it has in its file.
+    pub full_height: u32,
     /// The colour space it was read in, e.g. `linear-srgb`.
     pub space: String,
 }
@@ -149,20 +158,12 @@ impl Engine {
     // Recipes
     // -----------------------------------------------------------------
 
-    /// Presets, stocks, formats, colour spaces and the recipe
-    /// defaults, as JSON. See [`Catalog`].
+    /// Presets with their recipes, stocks, formats, colour spaces
+    /// and the recipe defaults, as JSON. See [`Catalog`].
     pub fn catalog(&self) -> Result<String, JsError> {
         let catalog = Catalog::new(self.0.library())?;
 
         Ok(serde_json::to_string(&catalog).map_err(Error::Recipe)?)
-    }
-
-    /// A preset's recipe as JSON, every field written out.
-    pub fn preset(&self, id: &str) -> Result<String, JsError> {
-        let recipe =
-            Recipe::preset(self.0.library(), id).map_err(Error::Model)?;
-
-        Ok(json(&recipe)?)
     }
 
     /// Recipe JSON → the TOML `emulsion render --recipe` reads.
@@ -184,34 +185,56 @@ impl Engine {
     /// Develop the engine's own scene-linear test chart from now on,
     /// `width` pixels wide.
     pub fn show_chart(&mut self, width: u32) -> Result<Scene, JsError> {
-        let size = self.0.show_chart(width as usize)?;
+        self.0.show_chart(width as usize)?;
 
-        Ok(self.scene(size))
+        Ok(self.scene()?)
     }
 
     /// Develop this image file from now on: PNG, JPEG, TIFF or
     /// OpenEXR.
     ///
     /// `space` names its colour space (`srgb`, `linear-rec2020`, ...);
-    /// empty picks sRGB, or linear sRGB for OpenEXR.
+    /// empty picks sRGB, or linear sRGB for OpenEXR. `budget` is the
+    /// most pixels to hold, 0 for all: a larger image is averaged in
+    /// whole blocks until it fits.
     pub fn show_file(
         &mut self,
         bytes: &[u8],
         space: &str,
+        budget: u32,
     ) -> Result<Scene, JsError> {
         let space = Some(space).filter(|name| !name.is_empty());
-        let size = self.0.show_file(bytes, space)?;
+        self.0.show_file(bytes, space, budget as usize)?;
 
-        Ok(self.scene(size))
+        Ok(self.scene()?)
+    }
+
+    /// Develop these pixels from now on: 8-bit sRGB RGBA, row by
+    /// row, as a canvas gives them. For the formats the browser can
+    /// decode and [`Engine::show_file`] cannot. `budget` as there.
+    pub fn show_pixels(
+        &mut self,
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+        budget: u32,
+    ) -> Result<Scene, JsError> {
+        self.0.show_pixels(width, height, rgba, budget as usize)?;
+
+        Ok(self.scene()?)
     }
 
     /// The scene just shown, for JavaScript.
-    fn scene(&self, (width, height): (usize, usize)) -> Scene {
-        Scene {
-            width: width as u32,
-            height: height as u32,
-            space: self.0.space().unwrap_or_default().into(),
-        }
+    fn scene(&self) -> Result<Scene, Error> {
+        let shown = self.0.shown().ok_or(Error::NoScene)?;
+
+        Ok(Scene {
+            width: shown.size.0 as u32,
+            height: shown.size.1 as u32,
+            full_width: shown.full.0 as u32,
+            full_height: shown.full.1 as u32,
+            space: shown.space.to_owned(),
+        })
     }
 
     // -----------------------------------------------------------------

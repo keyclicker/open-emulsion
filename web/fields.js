@@ -12,7 +12,7 @@
 // - `stock`: a stock of one of `kinds`; `none` adds that choice
 // - `format`: a frame format
 // - `select`, `choice`: one of `options`, as a menu or as buttons
-// - `text`: free text, with `suggestions`
+// - `text`: one of `suggestions`, or any other, typed in
 //
 // `more: true` folds a field away under "More"; `used(recipe)` says
 // whether the pipeline reads the field in this recipe at all.
@@ -43,6 +43,15 @@ const scanned = (recipe) => recipe.transfer.kind === "scan";
 
 /** Light sources recipes can name, besides a film's own balance. */
 const LIGHTS = ["d50", "d55", "d65", "d:7500", "a", "3200k", "5600k", "e"];
+
+/** Cameras a negative can be scanned with: `data/reference/camera_*`. */
+const CAMERAS = [
+  "nikon_d850",
+  "canon_eos_r5",
+  "canon_eos_5d_mark_ii",
+  "sony_ilce_7rm4",
+  "fujifilm_gfx_100",
+];
 
 // ---------------------------------------------------------------------
 // The fields
@@ -203,9 +212,7 @@ export const GROUPS = [
           "apd",
           "arriscan",
           "scanity",
-          "camera:nikon_d850:led_b3",
-          "camera:canon_eos_r5:led_b3",
-          "camera:sony_ilce_7rm4:d50",
+          ...CAMERAS.map((camera) => `camera:${camera}:led_b3`),
         ],
         used: scanned,
       },

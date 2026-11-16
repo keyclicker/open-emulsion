@@ -41,13 +41,37 @@ body {
   margin: 0;
 }
 
+/* The page is one screen, never scrolled or zoomed as a whole: what
+ * moves under a finger is a panel or the picture. It ends where a
+ * browser's toolbars and a screen's rounded corners begin. */
 body {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100dvh;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  overflow: hidden;
 
   background: var(--ink);
   color: var(--text);
   font: 13px/1.45 var(--sans);
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Things to press are not text to select, or to call a menu on */
+button,
+summary,
+.tabs,
+.edge,
+.viewport,
+.slide,
+.field .name {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 [hidden] {
@@ -77,10 +101,32 @@ select {
   cursor: pointer;
 }
 
-button:hover,
-select:hover,
-input:hover {
-  border-color: var(--faint);
+/* WebKit counts a menu's longest option as overflow, however narrow
+ * the menu is, and ignores `overflow` on it: the panel around a long
+ * stock name then scrolls sideways */
+select {
+  contain: paint;
+}
+
+/* Under a cursor only: on glass a hover outlasts the touch */
+@media (hover: hover) {
+  button:hover,
+  select:hover,
+  input:hover {
+    border-color: var(--faint);
+  }
+
+  button.primary:hover {
+    background: var(--amber-soft);
+  }
+
+  .look-list button:hover {
+    background: var(--raised);
+  }
+
+  .controls summary:hover {
+    color: var(--dim);
+  }
 }
 
 :focus-visible {
@@ -100,10 +146,6 @@ button.primary {
   font-weight: 600;
 }
 
-button.primary:hover {
-  background: var(--amber-soft);
-}
-
 input[type="range"] {
   width: 100%;
   margin: 0;
@@ -118,7 +160,7 @@ input[type="range"] {
   display: flex;
   align-items: center;
   gap: 18px;
-  padding: 9px 18px;
+  padding: calc(9px + env(safe-area-inset-top)) 18px 9px;
 
   border-bottom: 1px solid var(--line);
 }
@@ -203,8 +245,32 @@ input[type="range"] {
 
 .bench {
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr) 328px;
+  grid-template:
+    "looks  stage controls" minmax(0, 1fr)
+    "recipe stage controls" auto
+    / 264px minmax(0, 1fr) 328px;
   min-height: 0;
+}
+
+.looks {
+  grid-area: looks;
+}
+
+.recipe {
+  grid-area: recipe;
+}
+
+.stage {
+  grid-area: stage;
+}
+
+.controls {
+  grid-area: controls;
+}
+
+/* The dock's tabs: for windows too narrow for three columns */
+.tabs {
+  display: none;
 }
 
 /* One column that keeps its width, whatever is written in it */
@@ -234,7 +300,7 @@ input[type="range"] {
 /* ------------------------------------------------------------------ */
 
 .looks {
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   border-right: 1px solid var(--line);
 }
 
@@ -260,10 +326,6 @@ input[type="range"] {
   border-left: 2px solid transparent;
   border-radius: 0 5px 5px 0;
   text-align: left;
-}
-
-.look-list button:hover {
-  background: var(--raised);
 }
 
 .look-list strong {
@@ -294,6 +356,7 @@ input[type="range"] {
 
 .recipe {
   border-top: 1px solid var(--line);
+  border-right: 1px solid var(--line);
 }
 
 .recipe h2 {
@@ -344,7 +407,7 @@ code {
 .stage {
   position: relative;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
   grid-auto-rows: auto;
   min-width: 0;
   min-height: 0;
@@ -402,30 +465,40 @@ code {
   }
 }
 
+/* The picture's room. Every touch in it is the viewer's
+ * (`viewer.js`): none scrolls or zooms the page. */
 .viewport {
   position: relative;
-  display: flex;
   min-height: 0;
   overflow: hidden;
+
+  touch-action: none;
 }
 
-.viewport.actual {
-  overflow: auto;
+/* Larger than its room, the picture can be dragged about */
+.viewport.zoomed {
+  cursor: grab;
 }
 
 /* ------------------------------------------------------------------ */
 /* The picture                                                        */
 /* ------------------------------------------------------------------ */
 
-/* Centred while it fits, scrollable from its corner when it does not */
+/* In the middle of its room, until `viewer.js` moves it */
 .picture {
   --split: 50%;
 
-  position: relative;
-  flex: none;
-  margin: auto;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
 
   box-shadow: 0 0 0 1px #000, 0 8px 40px #000a;
+}
+
+/* Past 1:1 a pixel is the square it is, not a smudge */
+.magnified canvas {
+  image-rendering: pixelated;
 }
 
 .picture canvas {
@@ -450,6 +523,18 @@ code {
 
 #before {
   clip-path: inset(0 calc(100% - var(--split)) 0 0);
+}
+
+/* Held down, the picture is the scene alone */
+.peeking #before,
+.peeking .tag-before {
+  display: block;
+  clip-path: none;
+}
+
+.peeking .divider,
+.peeking .tag-after {
+  display: none;
 }
 
 .divider {
@@ -573,6 +658,37 @@ code {
   font: 12px var(--mono);
 }
 
+/* Something to know, or to do with a finished file: it stays until
+ * dismissed */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px 7px 16px;
+
+  background: #2a2114;
+  border-top: 1px solid #5d4520;
+  color: var(--amber-soft);
+  font-size: 12px;
+}
+
+.notice p {
+  flex: 1;
+  margin: 0;
+}
+
+.notice .actions {
+  display: flex;
+  gap: 6px;
+}
+
+#notice-close {
+  background: none;
+  border-color: transparent;
+  font-size: 16px;
+  line-height: 1;
+}
+
 /* ------------------------------------------------------------------ */
 /* Toolbar and the note under it                                      */
 /* ------------------------------------------------------------------ */
@@ -602,11 +718,12 @@ code {
   cursor: default;
 }
 
+/* The toolbar's last row */
 .note {
-  margin: 0;
-  padding: 0 14px 11px;
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 2px 2px 0;
 
-  background: var(--panel);
   color: var(--dim);
   font-size: 12px;
 }
@@ -664,8 +781,14 @@ code {
 .field .name {
   color: var(--dim);
   cursor: default;
-  user-select: none;
   white-space: nowrap;
+}
+
+/* A slider's track: `controls.js` makes it follow a finger */
+.slide {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .field output {
@@ -699,9 +822,23 @@ code {
   color: var(--text);
 }
 
-.field.changed .name::after {
-  content: " •";
+/* The mark of a changed field; pressing it changes it back */
+.reset {
+  padding: 0 0 0 4px;
+  visibility: hidden;
+
+  background: none;
+  border: 0;
   color: var(--amber);
+  line-height: inherit;
+}
+
+.reset::before {
+  content: "•";
+}
+
+.field.changed .reset {
+  visibility: visible;
 }
 
 /* Nothing reads this field in this recipe */
@@ -709,7 +846,8 @@ code {
   opacity: 0.36;
 }
 
-.choice {
+/* A few options side by side, one of them on */
+.segments {
   display: inline-flex;
   justify-self: start;
   overflow: hidden;
@@ -718,7 +856,7 @@ code {
   border-radius: 5px;
 }
 
-.choice button {
+.segments button {
   padding: 2px 13px;
 
   background: none;
@@ -727,7 +865,7 @@ code {
   color: var(--dim);
 }
 
-.choice button.on {
+.segments button.on {
   background: var(--amber);
   color: #1d0f05;
   font-weight: 600;
@@ -746,9 +884,6 @@ code {
   font-size: 11.5px;
 }
 
-.controls summary:hover {
-  color: var(--dim);
-}
 
 /* What the control under the pointer does */
 .explain {
@@ -767,37 +902,394 @@ code {
   color: var(--amber-soft);
 }
 
+/* How to ask for a hint depends on what points */
+.by-touch {
+  display: none;
+}
+
 /* ------------------------------------------------------------------ */
-/* Narrow windows: one column, the picture first                      */
+/* Narrow windows: the panels share a dock                            */
 /* ------------------------------------------------------------------ */
 
-@media (max-width: 1000px) {
-  html,
-  body {
-    height: auto;
-  }
-
+/* Three columns would leave the picture a sliver. Instead one panel
+ * shows at a time, picked by the tabs (`dock.js`), in a dock beside
+ * the picture; pressing the open tab folds the dock down to its tabs
+ * and the picture takes the room.
+ *
+ * "Narrow" is wider under a finger: its targets are larger, and three
+ * columns of them do not fit the largest tablet either. */
+@media (max-width: 1199px), (pointer: coarse) and (max-width: 1599px) {
   .tagline {
     display: none;
   }
 
+  .masthead {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
   .readout {
-    gap: 14px;
+    gap: 16px;
   }
 
   .bench {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template:
+      "stage tabs" auto
+      "stage sheet" minmax(0, 1fr)
+      / minmax(0, 1fr) min(360px, 42vw);
   }
 
-  .stage {
-    order: -1;
+  .panel {
+    display: none;
+    grid-area: sheet;
+
+    border: 0;
+    border-left: 1px solid var(--line);
   }
 
-  .viewport {
-    height: 62vh;
+  [data-sheet="looks"] .looks,
+  [data-sheet="recipe"] .recipe,
+  [data-sheet="adjust"] .controls {
+    display: grid;
+  }
+
+  .tabs {
+    display: flex;
+    grid-area: tabs;
+
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+  }
+
+  .tabs button {
+    flex: 1;
+    padding: 11px 10px 9px;
+
+    background: none;
+    border: 0;
+    border-bottom: 2px solid var(--line);
+    border-radius: 0;
+    color: var(--dim);
+    font: 600 11px var(--mono);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .tabs button.on {
+    border-bottom-color: var(--amber);
+    color: var(--amber);
+  }
+
+  /* Folded: the tabs alone, a rail along the picture */
+  [data-sheet=""] .bench {
+    grid-template: "stage tabs" minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+
+  [data-sheet=""] .tabs {
+    flex-direction: column;
+    justify-content: start;
+  }
+
+  [data-sheet=""] .tabs button {
+    flex: none;
+    padding: 16px 12px;
+
+    border-bottom-color: transparent;
+  }
+
+  /* The tab says what the sheet is */
+  .looks h2 {
+    display: none;
   }
 
   .look-list {
-    max-height: 40vh;
+    padding-top: 6px;
+  }
+
+  /* The recipe has the sheet to itself */
+  .recipe {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .recipe pre {
+    height: auto;
+  }
+
+  /* The picture needs the room more than the film needs two edges */
+  #edge-bottom {
+    display: none;
+  }
+
+  /* Two rows: what to look at and how, then the note and the way out */
+  #zoom {
+    margin-left: 0;
+  }
+
+  .note {
+    flex-basis: calc(100% - 190px);
+    order: 1;
+    margin: 0 auto 0 2px;
+  }
+
+  #download {
+    order: 2;
+  }
+
+  /* A sheet is short: the hint keeps to three lines of it */
+  .explain {
+    height: 4.9em;
+    min-height: 0;
+    padding-block: 7px;
+    overflow-y: auto;
+  }
+
+  /* One line of the note; touched, all of it */
+  .note:not(.open) {
+    overflow: hidden;
+
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Too narrow for the name and the readout: the readout stays */
+@media (max-width: 860px) {
+  .wordmark b {
+    display: none;
+  }
+}
+
+/* A window taller than wide docks them under the picture */
+@media (max-width: 1199px) and (orientation: portrait),
+  (pointer: coarse) and (max-width: 1599px) and (orientation: portrait) {
+  .bench {
+    grid-template:
+      "stage" minmax(0, 1fr)
+      "tabs" auto
+      "sheet" min(37dvh, 520px)
+      / minmax(0, 1fr);
+  }
+
+  .panel,
+  .tabs {
+    border-left: 0;
+  }
+
+  .tabs {
+    border-top: 1px solid var(--line);
+  }
+
+  [data-sheet=""] .bench {
+    grid-template: "stage" minmax(0, 1fr) "tabs" auto / minmax(0, 1fr);
+  }
+
+  [data-sheet=""] .tabs {
+    flex-direction: row;
+  }
+
+  [data-sheet=""] .tabs button {
+    flex: 1;
+    padding: 11px 10px 9px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Under a finger                                                     */
+/* ------------------------------------------------------------------ */
+
+/* A finger wants 44 px to land on and 16 px type in what it edits
+ * (Safari zooms the page into anything smaller). A mouse keeps the
+ * density above. */
+@media (pointer: coarse) {
+  body {
+    font-size: 15px;
+  }
+
+  button,
+  select,
+  input[type="text"],
+  input[type="number"] {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+
+  select,
+  input[type="text"],
+  input[type="number"],
+  .field select,
+  .field input[type="text"],
+  .field input[type="number"] {
+    padding: 8px 10px;
+    font-size: 16px;
+  }
+
+  /* Panels scroll with the finger's momentum, and stop at their ends */
+  .look-list,
+  .controls form,
+  .recipe pre {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tabs button {
+    min-height: 48px;
+    font-size: 12px;
+  }
+
+  .look-list button {
+    padding: 10px 12px;
+  }
+
+  .look-list span {
+    font-size: 13px;
+  }
+
+  .recipe .actions button {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+
+  .recipe pre {
+    font-size: 12.5px;
+  }
+
+  .notice,
+  .note,
+  .explain {
+    font-size: 13.5px;
+  }
+
+  #space {
+    width: 132px;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The picture's handles                                            */
+  /* ---------------------------------------------------------------- */
+
+  .divider::before {
+    inset: 0 -22px;
+  }
+
+  .divider::after {
+    padding: 9px 8px;
+    font-size: 14px;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Fields: the name and value above, the control a full row         */
+  /* ---------------------------------------------------------------- */
+
+  .field {
+    grid-template:
+      "name control reset" minmax(44px, auto)
+      / 104px minmax(0, 1fr) 44px;
+    column-gap: 8px;
+    margin: 2px 0;
+  }
+
+  .field.range {
+    grid-template:
+      "name value" auto
+      "control reset" 44px
+      / minmax(0, 1fr) minmax(44px, auto);
+    margin-top: 8px;
+  }
+
+  /* Its parts are the row's: the name here, the reset over there */
+  .field .name {
+    display: contents;
+  }
+
+  .field .label {
+    grid-area: name;
+  }
+
+  .field > :nth-child(2),
+  .field:not(.range) > :nth-child(2) {
+    grid-area: control;
+  }
+
+  .field output {
+    grid-area: value;
+    font-size: 13.5px;
+  }
+
+  .reset {
+    grid-area: reset;
+    justify-self: end;
+    width: 44px;
+    padding: 0;
+
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .reset::before {
+    content: "↺";
+  }
+
+  .segments button {
+    min-width: 76px;
+    padding: 0 16px;
+  }
+
+  .controls summary {
+    padding: 13px 0;
+    font-size: 13.5px;
+  }
+
+  .by-mouse {
+    display: none;
+  }
+
+  .by-touch {
+    display: inline;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Sliders: a track to rest a thumb on                              */
+  /* ---------------------------------------------------------------- */
+
+  /* Sideways the finger moves the slider, up and down the panel */
+  .slide {
+    height: 44px;
+
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+
+  .slide input {
+    height: 6px;
+
+    appearance: none;
+    background: linear-gradient(
+      90deg,
+      var(--amber) var(--fill, 50%),
+      var(--line) var(--fill, 50%)
+    );
+    border-radius: 3px;
+    pointer-events: none;
+  }
+
+  .slide input::-webkit-slider-thumb {
+    width: 28px;
+    height: 28px;
+
+    appearance: none;
+    background: var(--text);
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    box-shadow: 0 1px 5px #000c;
+  }
+
+  .slide input::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+
+    background: var(--text);
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    box-shadow: 0 1px 5px #000c;
   }
 }

@@ -3,7 +3,8 @@
 //
 // Calls are answered one at a time, in the order they arrive:
 // `{ id, method, args }` in, `{ id, value }` or `{ id, error }` out.
-// `engine.js` is the other side.
+// An error marked `fatal` is the module's last word: `engine.js`, the
+// other side, then replaces this worker.
 
 import init, { Engine } from "./pkg/emulsion_web.js";
 
@@ -34,9 +35,6 @@ const methods = {
     };
   },
 
-  /** A preset's recipe. */
-  preset: (id) => JSON.parse(engine.preset(id)),
-
   /** A recipe as the TOML the command line reads. */
   toml: (recipe) => engine.recipe_toml(JSON.stringify(recipe)),
 
@@ -46,9 +44,29 @@ const methods = {
   /** Develop the built-in test chart from now on. */
   showChart: (width) => scene(engine.show_chart(width)),
 
-  /** Develop an image file from now on. */
-  showFile: (bytes, space) =>
-    scene(engine.show_file(new Uint8Array(bytes), space)),
+  /**
+   * Develop an image file from now on, holding at most `budget`
+   * pixels of it (0: all). What the engine cannot decode (HEIC,
+   * WebP, AVIF), the browser may: `type` is the file's MIME type.
+   */
+  async showFile(bytes, type, space, budget) {
+    try {
+      return scene(engine.show_file(new Uint8Array(bytes), space, budget));
+    } catch (refusal) {
+      if (crashed(refusal)) {
+        throw refusal;
+      }
+
+      // The engine's reason reads better than the browser's
+      const pixels = await browserPixels(bytes, type).catch(() => {
+        throw refusal;
+      });
+      const { width, height, data } = pixels;
+      const rgba = new Uint8Array(data.buffer);
+
+      return scene(engine.show_pixels(width, height, rgba, budget));
+    }
+  },
 
   /** The scene with no film in between. */
   before: (side) => frame(engine.before(side)),
@@ -71,16 +89,53 @@ async function gpuName() {
   const adapter = await navigator.gpu?.requestAdapter();
   const { vendor, architecture, description } = adapter?.info ?? {};
 
-  return [vendor, architecture, description].filter(Boolean).join(" ");
+  // Safari says "apple" three times over
+  const words = [vendor, architecture, description].filter(Boolean);
+  return [...new Set(words)].join(" ");
+}
+
+/** The most pixels a canvas is asked to hold: every browser can. */
+const CANVAS_PIXELS = 4096 * 4096;
+
+/**
+ * Decode an image with the browser: 8-bit sRGB pixels, upright. One
+ * larger than a canvas may be is scaled to fit by the browser.
+ */
+async function browserPixels(bytes, type) {
+  const bitmap = await createImageBitmap(new Blob([bytes], { type }));
+  const fit = Math.sqrt(CANVAS_PIXELS / (bitmap.width * bitmap.height));
+  const scale = Math.min(1, fit);
+
+  const width = Math.floor(bitmap.width * scale);
+  const height = Math.floor(bitmap.height * scale);
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext("2d", { colorSpace: "srgb" });
+
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  return context.getImageData(0, 0, width, height);
 }
 
 /** A wasm `Scene` as a plain object. */
 function scene(raw) {
-  const plain = { width: raw.width, height: raw.height, space: raw.space };
+  const plain = {
+    width: raw.width,
+    height: raw.height,
+    fullWidth: raw.full_width,
+    fullHeight: raw.full_height,
+    space: raw.space,
+  };
   raw.free();
 
   return plain;
 }
+
+/**
+ * Whether `error` is the wasm module trapping: out of memory, as a
+ * rule, or a panic. The module is no use after it.
+ */
+const crashed = (error) => error instanceof WebAssembly.RuntimeError;
 
 /** A wasm `Frame` as a plain object; `data` is an `ArrayBuffer`. */
 function frame(raw) {
@@ -111,7 +166,14 @@ async function answer({ id, method, args }) {
 
     postMessage({ id, value }, buffers);
   } catch (error) {
-    postMessage({ id, error: error?.message ?? String(error) });
+    const fatal = crashed(error);
+    const message = error?.message ?? String(error);
+
+    postMessage({
+      id,
+      error: fatal ? `the engine crashed (${message})` : message,
+      fatal,
+    });
   }
 }
 

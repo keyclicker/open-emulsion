@@ -32,8 +32,9 @@ pub struct Catalog {
 pub struct Preset {
     /// File stem: what `--preset` takes.
     pub id: String,
-    pub name: String,
-    pub description: String,
+    /// Its recipe, every field written out: its name and description
+    /// are the look's.
+    pub recipe: Recipe,
 }
 
 /// One stock.
@@ -71,11 +72,7 @@ impl Catalog {
             .map(|id| {
                 let recipe = Recipe::preset(library, &id)?;
 
-                Ok(Preset {
-                    id,
-                    name: recipe.name,
-                    description: recipe.description,
-                })
+                Ok(Preset { id, recipe })
             })
             .collect::<Result<_, Error>>()?;
 
