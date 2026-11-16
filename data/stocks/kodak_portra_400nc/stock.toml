@@ -1,0 +1,71 @@
+id = "kodak_portra_400nc"
+name = "Kodak Professional Portra 400NC"
+manufacturer = "kodak"
+kind = "negative"
+process = "C-41"
+balance = "daylight"
+speed = 400
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow", "granularity.rms", "base.antihalation"]
+
+[base]
+material = "acetate"
+thickness_um = 130            # 135; 120/220: 100; sheets: 190 (ESTAR Thick)
+notes = "Antihalation is not stated."
+
+[source]
+publication = "E-4040"
+title = "KODAK PROFESSIONAL PORTRA 160NC, 160VC, 400NC, 400VC, and 800 Films"
+date = "2009-02"
+url = "https://125px.com/docs/film/kodak/e4040-Portra-2009.pdf"
+sha256 = "8e1475b98242d74a946c030576edc97a2a00d61cf79c590cae6271b9844c3f3b"
+retrieved = "2026-11-16"
+notes = "Discontinued film; last revision that covers it. Mirror copy (125px.com). The official URL, http://www.kodak.com/global/en/professional/support/techPubs/e4040/e4040.pdf, has a web.archive.org capture of 2009-09-04; web.archive.org refused downloads (HTTP 429) on the retrieval date, so the mirror is not checked against it."
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Effective Exposure: 1/50 Second; Exposure: Daylight; Densitometry: Status M; Density: 0.2>D-min"
+figure = "p. 10, Spectral-Sensitivity Curves"
+digitized = "vector"
+notes = "The same figure (same paths) is printed for Portra 400VC."
+
+[dye_density]
+normalization = "Typical densities for a midscale neutral subject and D-min."
+figure = "p. 10, Spectral-Dye-Density Curves"
+digitized = "vector"
+notes = "Only D-min and midscale neutral are published; no per-dye curves. The bottom edge of the frame lies 0.6 pt below the pitch of the 0.5-2.5 ticks; the axis is the least-squares line through all of them (up to +-0.008 D)."
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight"
+axis = "lux_seconds"
+log_h_ref = -1.44
+figure = "p. 10, Characteristic Curves"
+digitized = "vector"
+
+[mtf]
+conditions = "Exposure: Daylight; Process: C-41"
+figure = "p. 10, Modulation Transfer Function"
+digitized = "vector"
+
+[granularity]
+definition = "Print Grain Index; replaces rms granularity and cannot be compared to it"
+print_grain_index = [
+    { format = "135", print = "4x6 in", magnification = 4.4, pgi = 40 },
+    { format = "135", print = "8x10 in", magnification = 8.8, pgi = 62 },
+    { format = "135", print = "16x20 in", magnification = 17.8, pgi = 92 },
+    { format = "120/220 (6x6 cm)", print = "4x6 in", magnification = 2.6, pgi = 28 },
+    { format = "120/220 (6x6 cm)", print = "8x10 in", magnification = 4.4, pgi = 40 },
+    { format = "120/220 (6x6 cm)", print = "16x20 in", magnification = 8.8, pgi = 62 },
+    { format = "4x5 in", print = "4x6 in", magnification = 1.2, pgi_less_than = 25 },
+    { format = "4x5 in", print = "8x10 in", magnification = 2.1, pgi_less_than = 25 },
+    { format = "4x5 in", print = "16x20 in", magnification = 4.2, pgi = 39 },
+]
+
+# Red Status M density of a normally exposed and processed negative
+[normal_exposure]
+definition = "a normally exposed and processed color negative measured through the red filter should have the approximate densities listed below"
+figure = "p. 6, Judging Negative Exposures"
+gray_card_red_density = [0.77, 0.87]
+gray_scale_lightest_step_red_density = [1.13, 1.23]
+forehead_light_red_density = [1.08, 1.18]
+forehead_dark_red_density = [0.93, 1.03]

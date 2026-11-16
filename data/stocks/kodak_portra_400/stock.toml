@@ -8,16 +8,18 @@ speed = 400
 missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow", "granularity.rms", "base.antihalation"]
 
 [base]
-material = "acetate"
-thickness_um = 130            # 135 format; 120: 110, sheets: 190 (ESTAR)
+material = "polyester"        # "ESTAR Thick Base"
+thickness_um = 100            # 135 and 120; sheets: 190
+notes = "The 2016-02 revision lists acetate for the roll formats: 0.13 mm (135), 0.11 mm (120). Antihalation is not stated."
 
 [source]
 publication = "E-4050"
 title = "KODAK PROFESSIONAL PORTRA 400 Film"
-date = "2016-02"
-url = "https://imaging.kodakalaris.com/sites/default/files/files/products/e4050_portra_400.pdf"
-sha256 = "e83ac6775d37832a4cb466892a3e1cf4c88917a6ee93384e59d6924b1cd97e3a"
+date = "2025-01"
+url = "https://www.kodakprofessional.com/sites/default/files/2025-07/e4050.pdf"
+sha256 = "70b15171673c5d01505f58ace448995ad72acbe5e401d1966563a61ac0712838"
 retrieved = "2026-11-16"
+notes = "Curves are read from the 2016-02 revision (https://imaging.kodakalaris.com/sites/default/files/files/products/e4050_portra_400.pdf, sha256 e83ac6775d37832a4cb466892a3e1cf4c88917a6ee93384e59d6924b1cd97e3a): its curve paths are the same."
 
 [sensitivity]
 definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"

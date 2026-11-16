@@ -1,0 +1,100 @@
+id = "kodak_vision2_500t_5218"
+name = "Kodak Vision2 500T Color Negative Film 5218 / 7218"
+manufacturer = "kodak"
+kind = "negative"
+process = "ECN-2"
+balance = "tungsten"          # "balanced for exposure with tungsten illumination (3200K)"
+speed = 500                   # EI 500 tungsten; daylight 320 with WRATTEN Gelatin No. 85
+missing = []
+notes = """
+Discontinued film: kodak.com has no sheet for it. The file is a
+third-party mirror (juneleung.github.io/filmdoc; 125px.com serves the
+same bytes) of Kodak's TI2584.fm PDF. web.archive.org would not serve
+this machine, so no capture of a kodak.com URL was checked against it.
+The same mirror's copy of the 2383 sheet is byte-identical to the U.S.
+National Archives' one."""
+
+[base]
+material = "acetate"          # 5218 / 7218: "acetate safety base with rem-jet backing"; SO-218: ESTAR
+antihalation = "remjet"
+
+[source]
+publication = "H-1-5218t"
+title = "KODAK VISION2 500T Color Negative Film 5218 / 7218 / SO-218"
+date = "2006-03"
+url = "https://juneleung.github.io/filmdoc/Kodak/CrNeg/5218-Vision2-500T-H-1-5218t.pdf"
+sha256 = "2fbf157ee79ede13363bdf3c9bf064ac699d2e8de8d2fc6b94e6915810805652"
+retrieved = "2026-11-16"
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Effective Exposure: 1/25 sec; Process: ECN-2; Densitometry: Status M; Density: D=0.2>D-min"
+figure = "p. 4, Spectral Sensitivity Curves (F010_0218AC)"
+digitized = "vector"
+
+[dye_density]
+normalization = "Process: ECN-2; D-mins subtracted"
+note_printed = "Note: Cyan, Magenta, and Yellow Dye Curves are peak-normalized."
+figure = "p. 4, Spectral Dye Density Curves (F010_0221AC)"
+digitized = "vector"
+notes = """
+`midscale` is "Midscale Neutral", `dmin` "Minimum Density" (a solid
+line here). The wavelength axis is misnumbered: the left frame edge
+and the first tick both read "400". By the five uniform ticks the
+edge is 300 nm; the curves run 380 (midscale 376) to 800 nm. The
+density tick between 1.00 and 0.60 reads "1.80" for 0.80.
+The magenta curve carries a shoulder of about 0.3 at 620-720 nm, as
+drawn."""
+
+[curves]
+densitometry = "status_m"
+exposure = "3200 K Tungsten 1/50 sec"
+conditions = "Process: ECN-2; Densitometry: Status M"
+axis = "lux_seconds"
+gray_log_exposure = -1.80     # stop 0 of "CAMERA STOPS", see notes
+camera_stops = { zero_log_exposure = -1.800, log_exposure_per_stop = 0.3077 }
+figure = "p. 3, Sensitometric Curves (F010_0220AC)"
+digitized = "vector"
+notes = """
+"LOG EXPOSURE (lux-seconds)" (top) has ticks at -3.0, -2.0 and -1.0,
+exactly 46.11 pt apart; its numbers -4.0 and 0.0 continue that scale
+2.1 pt left of the frame edges, so the frame spans -3.954 to 0.046.
+"CAMERA STOPS" (bottom) runs -7.0 to 6.0 in 14 uniform ticks from
+edge to edge: 0.3077 log H per stop as drawn, not 0.301. Stop 0 falls
+on log H -1.800, that is 7.9 / EI lux-seconds. The sheet does not say
+that stop 0 is the 18 % gray card."""
+
+[mtf]
+conditions = "Exposure: 3200 K Tungsten; Process: ECN-2; Densitometry: Status M"
+figure = "p. 3, Modulation-Transfer Function Curves (F010_0217AC)"
+digitized = "vector"
+notes = """
+Labelled B, G, R from the top at 80 cycles/mm. The grid is hand drawn:
+its lines stray up to 0.9 pt (1.3 % in frequency, 1.1 % in response)
+from the fitted log axes."""
+
+[granularity]
+definition = """
+Diffuse rms Granularity Curves. Process: ECN-2. "Read with a
+microdensitometer, (red, green, blue) using a 48-micrometer aperture."
+Right axis "GRANULARITY SIGMA D", logarithmic, .001 to .100: "Read the
+number and multiply by 1000 for the rms value." "Note: This curve
+represents granularity based on modified measuring techniques." """
+axis = "relative"             # "LOG RELATIVE EXPOSURE", 0.0 to 4.0
+density_file = "granularity_density.csv"
+figure = "p. 4, Diffuse rms Granularity Curves (F010_0219AC)"
+digitized = "vector"
+notes = """
+`granularity.csv` holds sigma_D x 1000 (the rms value) against LOG
+RELATIVE EXPOSURE: the figure gives no lux-second scale. The sheet
+reads granularity against density through the density curves drawn in
+the same figure: those are in `granularity_density.csv`
+(log_exposure,r,g,b). All curves start at 0.2.
+The sigma_D ticks are hand placed (.001-.010 spans 62.0 pt, .010-.100
+spans 56.6 pt): the axis is the least-squares line through all 11
+ticks, worst tick 0.030 decades off (7 % in sigma_D)."""
+
+[exposure]
+indexes = "Tungsten (3200K) - 500 Daylight(1) - 320"   # (1): footnote mark as printed
+daylight_filter = "WRATTEN Gelatin No. 85"              # filter table, Daylight (5500 K), EI 320
+reciprocity = "You do not need to make any filter corrections or exposure adjustments for exposure times from 1/1000 to 1/10 of a second. If your exposure is in the 1 second range, it is recommended that you increase your exposure by 2/3 stop and use a KODAK Color Compensating Filter CC 10R."

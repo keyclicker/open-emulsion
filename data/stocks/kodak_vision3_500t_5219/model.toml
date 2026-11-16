@@ -1,0 +1,8 @@
+# Modelling choices for Vision3 500T. Not from the datasheet.
+
+# The MTF figure (TI2647B) labels its curves R, G, B from the top.
+# The sister sheets (5207, 5213, 5203, and 5218 before them) label
+# curves of the same shape B, G, R, and the blue-sensitive layer is
+# the top of the pack, where light has scattered least. The 5219
+# labels are read as swapped. `mtf.csv` keeps them as printed.
+mtf_swap_red_blue = true

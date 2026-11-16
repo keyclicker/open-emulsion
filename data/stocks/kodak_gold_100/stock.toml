@@ -1,0 +1,54 @@
+id = "kodak_gold_100"
+name = "Kodak Gold 100"
+manufacturer = "kodak"
+kind = "negative"
+process = "C-41"
+balance = "daylight"
+speed = 100
+missing = ["mtf", "dye_density.cyan", "dye_density.magenta", "dye_density.yellow", "granularity.rms", "base", "curves.log_h_ref"]
+
+[source]
+publication = "E-7022"
+title = "KODAK GOLD 100 and 200 Films"
+date = "2007-02"
+url = "https://125px.com/docs/film/kodak/E7022-Gold_100_200.pdf"
+sha256 = "136532fd39686e09f69c22001dbea3bf71e44f2a58babcb6c77e4b340c7a5743"
+retrieved = "2026-11-16"
+notes = "Discontinued film. Mirror copy (125px.com); no web.archive.org capture of an official URL was found. Marked \"New 2-07\"; later E-7022 revisions cover Gold 200 only."
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Exposure: Daylight; Effective Exposure: 1/50 sec; Densitometry: Status M; Density: 0.2>D-min"
+figure = "p. 4, Spectral-Sensitivity Curves"
+digitized = "vector"
+notes = "The sheet prints one spectral-sensitivity figure for GOLD 100 and GOLD 200. It is the figure of the Gold 200-only revisions (2016-02, 2023-06; kodak_gold_200 matches within 0.006), so its absolute level may be Gold 200's. The red record lies on the 0.0 floor of the axis from 460 to 470 nm and is not plotted from 470 to 485 nm."
+
+[dye_density]
+normalization = "Typical densities for a midscale neutral subject and D-min."
+figure = "p. 4, Spectral-Dye-Density Curves"
+digitized = "vector"
+notes = "Only D-min and midscale neutral are published; no per-dye curves. One figure for GOLD 100 and GOLD 200, the same as in the Gold 200-only revisions (kodak_gold_200 matches within 0.001). The paths stop 0.25 pt (0.4 nm) short of the 400 and 700 nm frame edges, which their round caps cover: the end vertices are moved onto the edges."
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight"
+axis = "lux_seconds"
+log_h_ref_printed = "0.84"
+figure = "p. 4, KODAK GOLD 100 Film Characteristic Curves"
+digitized = "vector"
+notes = "Log H Ref is printed as \"0.84\", without a sign, so log_h_ref is left out. The other sheets print negative values (Gold 200: -1.14, Ektar 100: -0.84). Negative log exposures on the axis are printed in bar notation."
+
+[granularity]
+definition = "Print Grain Index; replaces rms granularity and cannot be compared to it"
+print_grain_index = [
+    { format = "135", print = "4x6 in", magnification = 4.4, pgi = 42 },
+]
+
+# Red Status M density of a normally exposed and processed negative
+[normal_exposure]
+definition = "a normally exposed and processed color negative measured through the red filter should have the approximate densities listed below"
+figure = "p. 2, Judging Negative Exposures"
+gray_card_red_density = [0.90, 1.10]
+gray_scale_lightest_step_red_density = [1.30, 1.50]
+forehead_light_red_density = [1.20, 1.50]
+forehead_dark_red_density = [0.95, 1.35]

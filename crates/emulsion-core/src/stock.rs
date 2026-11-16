@@ -105,6 +105,10 @@ pub struct Model {
     pub dye_donor: Option<String>,
     /// Stock whose MTF stands in when the datasheet plots none.
     pub mtf_donor: Option<String>,
+    /// Read the MTF figure's "R" curve as blue and its "B" as red:
+    /// for a figure whose labels are judged to be swapped.
+    #[serde(default)]
+    pub mtf_swap_red_blue: bool,
     /// Antihalation type when the datasheet is silent.
     pub antihalation: Option<String>,
     /// Stock whose measured granularity curves stand in when the
@@ -222,7 +226,13 @@ impl Stock {
                     y: drawn[k].y.clone(),
                 })
             },
-            mtf: optional("mtf.csv")?.map(|t| rgb_or_all(&t)).transpose()?,
+            mtf: optional("mtf.csv")?
+                .map(|t| rgb_or_all(&t))
+                .transpose()?
+                .map(|[r, g, b]| match model.mtf_swap_red_blue {
+                    true => [b, g, r],
+                    false => [r, g, b],
+                }),
             granularity: optional("granularity.csv")?
                 .map(|t| t.curves(["r", "g", "b"]))
                 .transpose()?,

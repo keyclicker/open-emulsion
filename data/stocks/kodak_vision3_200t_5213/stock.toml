@@ -1,0 +1,97 @@
+id = "kodak_vision3_200t_5213"
+name = "Kodak Vision3 200T Color Negative Film 5213 / 7213"
+manufacturer = "kodak"
+kind = "negative"
+process = "ECN-2"
+balance = "tungsten"          # "balanced for exposure with tungsten illumination (3200K)"
+speed = 200                   # EI 200 tungsten; daylight 125 with 85 filter
+missing = []
+notes = """
+The current sheet (H-1-5213, 2026-03) embeds its figures as bitmaps.
+The same figures are vector art in the H-1-5213t revision of 2015-07
+on kodak.com: all curves are read from that one.
+The 2026 sheet describes a changed product: "An Anti-halation undercoat
+replaces the traditional remjet backing layer." It still prints the
+figures of the rem-jet film, so no curve here is known to be measured
+on the AHU film."""
+
+[base]
+material = "acetate"          # 2026: "an acetate safety base"; thickness not stated
+antihalation = "dye_layer"    # 2026: anti-halation undercoat; 2015 (the curves): "rem-jet backing"
+
+[source]
+publication = "H-1-5213"
+title = "KODAK VISION3 200T Color Negative Film 5213 / 7213"
+date = "2026-03"
+url = "https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-200T-5213-7213-technical-information.pdf"
+sha256 = "6208b3938416434bb74fc628d102b59cd60cb1704510202496b46197796ec624"
+retrieved = "2026-11-16"
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Effective Exposure: 1/25 sec; Process: ECN -2; Densitometry: Status M; Density: 0.2>D-min"
+figure = "p. 4, Spectral Sensitivity Curves"
+digitized = "vector"
+source = { publication = "H-1-5213t", date = "2015-07", url = "https://www.kodak.com/content/products-brochures/Film/VISION3-200T-Color-Negative-Film-7213-TECHNICAL-DATA.pdf", sha256 = "c2a88cb5de19c40e991f7522f9c7a43ea4c59357ccdca6957a4f5e31f2abd411" }
+
+[dye_density]
+normalization = "Process: ECN-2; D-mins subtracted"
+note_printed = "Note: Cyan, Magenta, and Yellow Dye Curves are peak-normalized."
+figure = "p. 5, Spectral Dye Density Curves"
+digitized = "vector"
+source = { publication = "H-1-5213t", date = "2015-07", url = "https://www.kodak.com/content/products-brochures/Film/VISION3-200T-Color-Negative-Film-7213-TECHNICAL-DATA.pdf", sha256 = "c2a88cb5de19c40e991f7522f9c7a43ea4c59357ccdca6957a4f5e31f2abd411" }
+notes = """
+`midscale` is "Midscale Neutral", `dmin` the dashed "Minimum Density"
+curve (drawn to 790 nm only). The figure runs 400-800 nm."""
+
+[curves]
+densitometry = "status_m"
+exposure = "3200K 1/50 sec"
+conditions = "Process: ECN-2; Densitometry: Status M"
+axis = "lux_seconds"
+gray_log_exposure = -1.284    # printed over stop 0 of "CAMERA STOPS", see notes
+camera_stops = { zero_log_exposure = -1.284, log_exposure_per_stop = 0.300 }
+figure = "p. 4, Sensitometric Curves"
+digitized = "vector"
+source = { publication = "H-1-5213t", date = "2015-07", url = "https://www.kodak.com/content/products-brochures/Film/VISION3-200T-Color-Negative-Film-7213-TECHNICAL-DATA.pdf", sha256 = "c2a88cb5de19c40e991f7522f9c7a43ea4c59357ccdca6957a4f5e31f2abd411" }
+notes = """
+"LOG EXPOSURE (lux-seconds)" (top) carries three ticks, -3.684, -1.284
+and 1.116, over stops -8, 0 and 8 of "CAMERA STOPS" (bottom, 17 uniform
+ticks): exactly 0.300 log H per stop. The sheet does not say that stop
+0 is the 18 % gray card; -1.284 is its only marked exposure."""
+
+[mtf]
+conditions = "Process: ECN-2; Densitometry: Status M; Exposure: 3200K Tungsten"
+figure = "p. 3, Modulation-Transfer Function Curves"
+digitized = "vector"
+source = { publication = "H-1-5213t", date = "2015-07", url = "https://www.kodak.com/content/products-brochures/Film/VISION3-200T-Color-Negative-Film-7213-TECHNICAL-DATA.pdf", sha256 = "c2a88cb5de19c40e991f7522f9c7a43ea4c59357ccdca6957a4f5e31f2abd411" }
+notes = """
+Labelled B, G, R from the top at 80 cycles/mm: red is the lowest curve.
+The 500T sheet labels the same family R, G, B from the top."""
+
+[granularity]
+definition = """
+Diffuse rms Granularity Curves. Process: ECN-2. "Read with a
+microdensitometer, (red, green, blue) using a 48-micrometer aperture."
+Right axis "GRANULARITY SIGMA D", logarithmic, 0.001 to 0.10: "Read the
+number and multiply by 1000 for the rms value." "Note: This curve
+represents granularity based on modified measuring techniques.
+Sensitometric and Diffuse RMS Granularity curves are produced on
+different equipment. A slight variation in curve shape may be
+noticed." """
+axis = "relative"             # "LOG RELATIVE EXPOSURE", 0.0 to 5.0
+density_file = "granularity_density.csv"
+figure = "p. 4, Diffuse rms Granularity Curves"
+digitized = "vector"
+source = { publication = "H-1-5213t", date = "2015-07", url = "https://www.kodak.com/content/products-brochures/Film/VISION3-200T-Color-Negative-Film-7213-TECHNICAL-DATA.pdf", sha256 = "c2a88cb5de19c40e991f7522f9c7a43ea4c59357ccdca6957a4f5e31f2abd411" }
+notes = """
+`granularity.csv` holds sigma_D x 1000 (the rms value) against LOG
+RELATIVE EXPOSURE: the figure gives no lux-second scale. The sheet
+reads granularity against density through the density curves drawn in
+the same figure: those are in `granularity_density.csv`
+(log_exposure,r,g,b). They differ from the Sensitometric Curves figure
+(other equipment)."""
+
+[exposure]
+indexes = "Tungsten (3200K) - 200; Daylight- 125 (with 85 filter)"
+reciprocity = "You do not need to make any filter corrections or exposure adjustments for exposure times from 1/1000 of a second to 1 second."

@@ -1,0 +1,75 @@
+id = "kodak_vision2_250d_5205"
+name = "Kodak Vision2 250D Color Negative Film 5205 / 7205"
+manufacturer = "kodak"
+kind = "negative"
+process = "ECN-2"
+balance = "daylight"          # "balanced for exposure with daylight illumination (5500 K)"
+speed = 250                   # EI 250 daylight; tungsten 64 with WRATTEN No. 80A
+missing = ["granularity"]
+notes = """
+Discontinued film: kodak.com has no sheet for it. The file is a
+third-party mirror (juneleung.github.io/filmdoc; 125px.com serves the
+same bytes) of Kodak's TI2631.fm PDF. web.archive.org would not serve
+this machine, so no capture of a kodak.com URL was checked against it.
+Granularity is published (p. 4, Diffuse rms Granularity Curves,
+H15205TC) but its three density and three granularity curves differ
+by dash pattern only, with no legend and no letters: not digitized."""
+
+[base]
+material = "acetate"          # "acetate safety base with rem-jet backing"
+antihalation = "remjet"
+
+[source]
+publication = "H-1-5205t"
+title = "KODAK VISION2 250D Color Negative Film 5205 / 7205"
+date = "2004-08"
+url = "https://juneleung.github.io/filmdoc/Kodak/CrNeg/5205-Vision2-250D-tech.pdf"
+sha256 = "9ac3e76d698e42245a8a4e5f9f69ef90003b88a835a4a4e1efd2cce17f6d57a1"
+retrieved = "2026-11-16"
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Effective exposure: 1/25 sec; Process: ECN-2; Densitometry: Status M; D=0.2>D-min"
+figure = "p. 4, Spectral Sensitivity Curves"
+digitized = "vector"
+
+[dye_density]
+normalization = "Typical densities for a midscale neutral subject and D-min. Process: ECN-2; D-mins subtracted"
+note_printed = "Note: Cyan, Magenta, and Yellow Dye Curves are peak-normalized"
+figure = "p. 4, Spectral Dye Density Curves"
+digitized = "vector"
+notes = """
+`midscale` is "Midscale Neutral", `dmin` the dashed "Minimum Density"
+curve (390-790 nm). The three dye curves carry no names in the figure:
+they are told apart by their peaks (444, 536, 682 nm). Yellow and
+magenta start at 370 nm, the others at 390 nm."""
+
+[curves]
+densitometry = "status_m"
+exposure = "5500 K Daylight 1/50 sec"
+conditions = "Process: ECN-2; Densitometry: Status M"
+axis = "lux_seconds"
+gray_log_exposure = -1.40     # stop 0 of "Camera Stops", see notes
+camera_stops = { zero_log_exposure = -1.399, log_exposure_per_stop = 0.300 }
+figure = "p. 3, Sensitometric Curves"
+digitized = "vector"
+notes = """
+The log exposure axis (top) is ticked at -4, -3.2, -2, -1 and -0.2,
+"Camera Stops" (bottom) every two stops from -10 to 6: 0.300 log H
+per stop, stop 0 on log H -1.40, that is 10.0 / EI lux-seconds. This
+sheet does not say what stop 0 is; the sell sheet of the sister film
+5229 (H-1-5229, 2005-10) does: "'0' on the x-axis represents normal
+exposure of an 18-percent gray card in the red, green, and blue
+layers of this film."
+The curves are polylines as published: blue has 40 chords, green 6
+and red 7, with visible corners at stops -4, -2 and 4."""
+
+[mtf]
+conditions = "Exposure: 5500 K Daylight; Process: ECN-2; Densitometry: Status M"
+figure = "p. 3, Modulation-Transfer Function Curves"
+digitized = "vector"
+notes = "Labelled B, G, R from the top at 80 cycles/mm. Axes run 1-1000 cycles/mm and 1-1000 %."
+
+[exposure]
+indexes = "Daylight (5500 K)-250 Tungsten (3200 K)-64 (with KODAK WRATTEN Gelatin Filter No. 80A)"
+reciprocity = "You do not need to make any filter corrections or exposure adjustments for exposure times from 1/1000 to 1/10 second."

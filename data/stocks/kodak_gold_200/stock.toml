@@ -1,0 +1,64 @@
+id = "kodak_gold_200"
+name = "Kodak Gold 200"
+manufacturer = "kodak"
+kind = "negative"
+process = "C-41"
+balance = "daylight"
+speed = 200
+missing = ["mtf", "dye_density.cyan", "dye_density.magenta", "dye_density.yellow", "granularity.rms", "base.antihalation"]
+
+[base]
+material = "polyester"        # "ESTAR"
+thickness_um = 100            # 135 and 120
+notes = "The 2016-02 revision does not state the base. Antihalation is not stated."
+
+[source]
+publication = "E-7022"
+title = "KODAK GOLD 200 Film"
+date = "2023-06"
+url = "https://www.kodakprofessional.com/sites/default/files/wysiwyg/pro/resources/E7022%20Gold%20tech%20sheet.pdf"
+sha256 = "8f20aa3ca762c898591f30479ead35587adf43eecc22a5a49acc48e54745f062"
+retrieved = "2026-11-16"
+notes = "Curve paths are the same as in the 2016-02 revision (https://www.kodakprofessional.com/sites/default/files/wysiwyg/pro/resources/E7022_Gold_200.pdf, sha256 9f19012f258b5e61be9b043c554483f01d338d0a8aff28163cb4ef6d7ddbe7df). The resources page of kodakprofessional.com still links the 2016-02 file."
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Exposure: Daylight; Effective Exposure: 1/50 sec; Densitometry: Status M; Density: 0.2>D-min"
+figure = "p. 4, Spectral-Sensitivity Curves"
+digitized = "vector"
+notes = "The red record has a second lobe at 390-470 nm. It lies on the 0.0 floor of the axis from 460 to 470 nm and is not plotted from 470 to 485 nm (below the axis)."
+
+[dye_density]
+normalization = "Typical densities for a midscale neutral subject and D-min."
+figure = "p. 4, Spectral-Dye-Density Curves"
+digitized = "vector"
+notes = "Only D-min and midscale neutral are published; no per-dye curves. The paths stop 0.25 pt (0.4 nm) short of the 400 and 700 nm frame edges, which their round caps cover: the end vertices are moved onto the edges."
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight"
+axis = "lux_seconds"
+log_h_ref = -1.14
+figure = "p. 4, Characteristic Curves"
+digitized = "vector"
+notes = "Negative log exposures are printed in bar notation (a bar over the 3 of \"3.0\" for -3.0)."
+
+[granularity]
+definition = "Print Grain Index; replaces rms granularity and cannot be compared to it"
+print_grain_index = [
+    { format = "135", print = "4x6 in", magnification = 4.4, pgi = 44 },
+    { format = "135", print = "8x10 in", magnification = 4.4, pgi = 64 },
+    { format = "120 (6x6 cm)", print = "4x6 in", magnification = 2.6, pgi = 33 },
+    { format = "120 (6x6 cm)", print = "8x10 in", magnification = 4.4, pgi = 44 },
+    { format = "120 (6x6 cm)", print = "16x20 in", magnification = 8.8, pgi = 64 },
+]
+notes = "The 4.4X magnification of the 135 8x10 in print is as printed (other Kodak sheets give 8.8X)."
+
+# Red Status M density of a normally exposed and processed negative
+[normal_exposure]
+definition = "a normally exposed and processed color negative measured through the red filter should have the approximate densities listed below"
+figure = "p. 2, Judging Negative Exposures"
+gray_card_red_density = [0.85, 1.05]
+gray_scale_lightest_step_red_density = [1.25, 1.45]
+forehead_light_red_density = [1.15, 1.45]
+forehead_dark_red_density = [0.90, 1.30]

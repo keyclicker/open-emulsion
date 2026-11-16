@@ -1,0 +1,615 @@
+# Reference data: standards, illuminants, filters, devices.
+#
+# One [[dataset]] per CSV; schema in data/README.md. Regenerate with
+# tools/reference (see its README), check with tools/reference/verify.py.
+#
+# Numbers are as published: decimal sources keep their digits (the
+# 4-decimal rule of data/README.md is for digitized curves, here the
+# Kodak filters). An empty cell is a value the source does not give.
+
+# --------------------------------------------------------------------
+# CIE observers and illuminants
+# Carrier: CIE data tables (cie.co.at/data-tables), CC BY-SA 4.0. Each
+# file's sha256 equals the checksum in CIE's own metadata JSON.
+# --------------------------------------------------------------------
+
+[[dataset]]
+file = "cie_1931_2deg.csv"
+columns = "wavelength_nm,x_bar,y_bar,z_bar"
+quantity = "CIE 1931 2° colour-matching functions"
+kind = "standard"
+source = "CIE 018:2019 Table 6 (ISO/CIE 11664-1:2019); CIE data table doi:10.25039/CIE.DS.xvudnb9b"
+url = "https://files.cie.co.at/Publications-datasets/CIE_xyz_1931_2deg.csv"
+sha256 = "fa663e3535a7e0763a745993a1f0a192eb0275ac46ad2d1befd7626841e713c1"
+retrieved = "2026-11-16"
+notes = """
+360-830 nm, 1 nm. Licence CC BY-SA 4.0.
+Verified: column sums equal `sumOfColumns` of CIE's metadata; y_bar is
+1 at 555 nm; with cie_illuminant_d65.csv gives x = 0.3127, y = 0.3290
+(A, D50, D55 also match CIE 015 to four decimals)."""
+
+[[dataset]]
+file = "cie_2015_2deg.csv"
+columns = "wavelength_nm,x_bar,y_bar,z_bar"
+quantity = "CIE 2015 2° cone-fundamental-based colour-matching functions (spectral tristimulus values)"
+kind = "standard"
+source = "CIE 170-2:2015 Table 10.7a; CIE data table doi:10.25039/CIE.DS.548rw69q"
+url = "https://files.cie.co.at/Publications-datasets/CIE_cfb_stv_2deg.csv"
+sha256 = "a10751ec8aecdb023f16ba079557e7fb794806884fe3da982dd63da285f872a9"
+retrieved = "2026-11-16"
+notes = """
+390-830 nm, 1 nm. Licence CC BY-SA 4.0. The source writes E-notation;
+rewritten as plain decimals, digits unchanged.
+Verified: y_bar peaks at 556 nm with 0.999993."""
+
+[[dataset]]
+file = "cie_daylight_components.csv"
+columns = "wavelength_nm,s0,s1,s2"
+quantity = "Components S0, S1, S2 of the CIE daylight (D) illuminant series"
+kind = "standard"
+source = "CIE 015:2018 Table 6; CIE data table doi:10.25039/CIE.DS.w7zunnny"
+url = "https://files.cie.co.at/Publications-datasets/CIE_illum_Dxx_comp.csv"
+sha256 = "4056cf7c1afb23fb8820ff9cbc383a80005acdffe1c0a6945c6032616e08c6be"
+retrieved = "2026-11-16"
+notes = """
+300-830 nm, 5 nm (CIE's metadata says 360-830 nm at 1 nm; the file is
+as described here). Licence CC BY-SA 4.0.
+S = S0 + M1 S1 + M2 S2, with
+M  = 0.0241 + 0.2562 xD - 0.7341 yD,
+M1 = (-1.3515 - 1.7703 xD + 5.9114 yD) / M,
+M2 = (0.0300 - 31.4424 xD + 30.0717 yD) / M, both rounded to 3 decimals,
+yD = -3.000 xD^2 + 2.870 xD - 0.275, and for 4000-7000 K
+xD = -4.6070e9/T^3 + 2.9678e6/T^2 + 0.09911e3/T + 0.244063.
+Verified: rebuilds cie_illuminant_d55.csv within 0.0005 and
+cie_illuminant_d65.csv within 0.0008 (T = nominal x 1.4388/1.4380)."""
+
+[[dataset]]
+file = "cie_illuminant_a.csv"
+columns = "wavelength_nm,power"
+quantity = "CIE standard illuminant A, relative spectral power (100 at 560 nm)"
+kind = "standard"
+source = "ISO/CIE 11664-2:2022 Table A.1; CIE data table doi:10.25039/CIE.DS.8jsxjrsn"
+url = "https://files.cie.co.at/Publications-datasets/CIE_std_illum_A_1nm.csv"
+sha256 = "61ef23fe146b8b665c74706717ab28cec7db6c9022993490bdc71991f43cb59b"
+retrieved = "2026-11-16"
+notes = """
+300-830 nm, 1 nm. Licence CC BY-SA 4.0. A Planckian radiator at 2856 K
+(c2 = 1.435e-2 m K), tabulated by CIE to 6 digits. Other tungsten
+lamps (3200 K printer and enlarger lamps) have no file: use Planck.
+Verified: x = 0.4476, y = 0.4074."""
+
+[[dataset]]
+file = "cie_illuminant_d50.csv"
+columns = "wavelength_nm,power"
+quantity = "CIE standard illuminant D50, relative spectral power (100 at 560 nm)"
+kind = "standard"
+source = "ISO/CIE 11664-2:2022 Table B.1; CIE data table doi:10.25039/CIE.DS.etgmuqt5"
+url = "https://files.cie.co.at/Publications-datasets/CIE_std_illum_D50.csv"
+sha256 = "b23049c6f7b266c1c1fbe147aa271e8930ca02d6e569c5ae1804c036faea4193"
+retrieved = "2026-11-16"
+notes = """
+300-830 nm, 1 nm. Licence CC BY-SA 4.0.
+Verified: x = 0.3457, y = 0.3585."""
+
+[[dataset]]
+file = "cie_illuminant_d55.csv"
+columns = "wavelength_nm,power"
+quantity = "CIE illuminant D55, relative spectral power (100 at 560 nm)"
+kind = "standard"
+source = "CIE 015:2018 Table 5; CIE data table doi:10.25039/CIE.DS.qewfb3kp"
+url = "https://files.cie.co.at/Publications-datasets/CIE_illum_D55.csv"
+sha256 = "3e5aa1a8d5514df1928effef1615ab90e16c9a368ccfe513372cd8556c37bf4b"
+retrieved = "2026-11-16"
+notes = """
+300-780 nm, 5 nm. Licence CC BY-SA 4.0.
+Verified: x = 0.3324, y = 0.3474; equals the daylight components at
+5503 K within 0.0005."""
+
+[[dataset]]
+file = "cie_illuminant_d65.csv"
+columns = "wavelength_nm,power"
+quantity = "CIE standard illuminant D65, relative spectral power (100 at 560 nm)"
+kind = "standard"
+source = "ISO/CIE 11664-2:2022 Table B.1; CIE data table doi:10.25039/CIE.DS.hjfjmt59"
+url = "https://files.cie.co.at/Publications-datasets/CIE_std_illum_D65.csv"
+sha256 = "e76f210bffff3d552ef7113025da5f325d5dfec200dd4b878b1a2f3a507032cb"
+retrieved = "2026-11-16"
+notes = """
+300-830 nm, 1 nm. Licence CC BY-SA 4.0.
+Verified: x = 0.3127, y = 0.3290."""
+
+[[dataset]]
+file = "cie_illuminant_led.csv"
+columns = "wavelength_nm,led_b1,led_b2,led_b3,led_b4,led_b5,led_bh1,led_rgb1,led_v1,led_v2"
+quantity = "CIE illuminants representing typical LED lamps, relative spectral power"
+kind = "standard"
+source = "CIE 015:2018 Tables 12.1 and 12.2; CIE data table doi:10.25039/CIE.DS.vgssnyfg"
+url = "https://files.cie.co.at/Publications-datasets/CIE_illum_LEDs.csv"
+sha256 = "6147313bd1ec570ef308df222e1fe1e58115fde1ad0a7d4ba91fb9dcb776b267"
+retrieved = "2026-11-16"
+notes = """
+380-780 nm, 5 nm, as printed (CIE also publishes a 1 nm interpolation,
+doi:10.25039/CIE.DS.dhcw57sd: not used). Licence CC BY-SA 4.0.
+In CIE's words: B1-B5 'phosphor-type LEDs in different CCT
+categories', BH1 'hybrid-type', RGB1 'RGB-type', V1 and V2
+'violet-pumped phosphor-type LEDs'. LED-RGB1 is the only narrow-band
+RGB source with a standard table.
+Verified: LED-B3 gives x = 0.3757, y = 0.3724, a 4100 K white."""
+
+# --------------------------------------------------------------------
+# ISO 5-3 densitometry
+# Carrier: ANSI/ISO 5-3-1995 (ANSI/NAPM IT2.18-1996), the US adoption
+# of ISO 5-3:1995, a scan published by Public.Resource.Org because
+# 36 CFR 1238.14 incorporates it by reference. Tables transcribed by
+# hand in tools/reference/iso_5_3.py and compared with the scan's text
+# layer. ISO 5-3:2009 kept them: 'the relative [...] values for the
+# spectral products have not changed [...] These data are still
+# considered to be the primary definition' (Introduction, 0.3).
+# --------------------------------------------------------------------
+
+[[dataset]]
+file = "iso_5_3_status_m.csv"
+columns = "wavelength_nm,r,g,b"
+quantity = "ISO status M density: log10 spectral products, peak normalized to 5.000"
+kind = "standard"
+source = "ISO 5-3:1995 Table 4, as ANSI/ISO 5-3-1995, ANSI/NAPM IT2.18-1996, p. 8"
+url = "https://law.resource.org/pub/us/cfr/ibr/001/aimm.it2.18.1996.pdf"
+sha256 = "6357992b5a498402a23e9ca60c65e02deb58848fb7bb84f24e5f5011972d2b39"
+retrieved = "2026-11-16"
+notes = """
+10 nm, as printed. For colour negatives. Product = influx spectrum x
+receiver responsivity of the whole instrument; density is
+-log10(sum(P T) / sum(P)) with P = 10^value.
+Beyond the printed values the table gives slopes in log10 per nm:
+blue  +0.250 below 410 nm, -0.220 above 510 nm;
+green +0.106 below 470 nm, -0.120 above 610 nm;
+red   +0.260 below 620 nm, -0.040 above 770 nm.
+Empty cells inside that range are these slopes, not zero.
+Verified: peaks 5.000 at 450, 540, 640 nm; python-colormath (BSD-3,
+density_standards.py, 2-decimal linear copy) agrees in every cell."""
+
+[[dataset]]
+file = "iso_5_3_status_a.csv"
+columns = "wavelength_nm,r,g,b"
+quantity = "ISO status A density: log10 spectral products, peak normalized to 5.000"
+kind = "standard"
+source = "ISO 5-3:1995 Table 3, as ANSI/ISO 5-3-1995, ANSI/NAPM IT2.18-1996, p. 7"
+url = "https://law.resource.org/pub/us/cfr/ibr/001/aimm.it2.18.1996.pdf"
+sha256 = "6357992b5a498402a23e9ca60c65e02deb58848fb7bb84f24e5f5011972d2b39"
+retrieved = "2026-11-16"
+notes = """
+10 nm, as printed. For colour positives: transparencies and prints.
+Slopes beyond the printed values, log10 per nm:
+blue  +0.380 below 420 nm, -0.140 above 500 nm;
+green +0.220 below 500 nm, -0.170 above 590 nm;
+red   +0.270 below 600 nm, -0.040 above 750 nm.
+Verified: peaks 5.000 at 440, 530, 620 nm; python-colormath agrees in
+every cell but one. Blue at 480 nm is printed 2,989 (checked on the
+scan at 400 dpi); python-colormath has 0.79, i.e. 2.898. The printed
+value is kept. No third carrier was found to settle it."""
+
+[[dataset]]
+file = "iso_5_3_status_t.csv"
+columns = "wavelength_nm,r,g,b"
+quantity = "ISO status T density: log10 spectral products, peak normalized to 5.000"
+kind = "standard"
+source = "ISO 5-3:1995 Table 5, as ANSI/ISO 5-3-1995, ANSI/NAPM IT2.18-1996, p. 9"
+url = "https://law.resource.org/pub/us/cfr/ibr/001/aimm.it2.18.1996.pdf"
+sha256 = "6357992b5a498402a23e9ca60c65e02deb58848fb7bb84f24e5f5011972d2b39"
+retrieved = "2026-11-16"
+notes = """
+10 nm, as printed. Wide-band graphic arts response. No slopes: the
+table ends each band with a cell printed '< 1,000' (blue 340 and
+550 nm, green 470 and 630 nm, red 560 and 720 nm), left empty here.
+Verified: peaks 5.000 at 460, 530, 600 nm; python-colormath agrees in
+every cell."""
+
+[[dataset]]
+file = "iso_5_3_visual.csv"
+columns = "wavelength_nm,visual"
+quantity = "ISO visual density: log10 spectral products, peak normalized to 5.000"
+kind = "standard"
+source = "ISO 5-3:1995 Table 2, as ANSI/ISO 5-3-1995, ANSI/NAPM IT2.18-1996, p. 4"
+url = "https://law.resource.org/pub/us/cfr/ibr/001/aimm.it2.18.1996.pdf"
+sha256 = "6357992b5a498402a23e9ca60c65e02deb58848fb7bb84f24e5f5011972d2b39"
+retrieved = "2026-11-16"
+notes = """
+10 nm, as printed; 400 and 770 nm are printed '< 1,000' and left out.
+Types 1 and 2 (printing density on diazo and on black-and-white
+materials) of the same table are not transcribed.
+Verified: equals log10(V(lambda) x S_A), peak 5, within 0.010 (from
+cie_1931_2deg.csv and iso_5_3_influx.csv); python-colormath agrees in
+every cell."""
+
+[[dataset]]
+file = "iso_5_3_influx.csv"
+columns = "wavelength_nm,s_h,s_a"
+quantity = "ISO 5-3 densitometer influx spectra, relative spectral power (100 at 560 nm)"
+kind = "standard"
+source = "ISO 5-3:1995 Table 1, as ANSI/ISO 5-3-1995, ANSI/NAPM IT2.18-1996, p. 3"
+url = "https://law.resource.org/pub/us/cfr/ibr/001/aimm.it2.18.1996.pdf"
+sha256 = "6357992b5a498402a23e9ca60c65e02deb58848fb7bb84f24e5f5011972d2b39"
+retrieved = "2026-11-16"
+notes = """
+340-770 nm, 10 nm. s_h: transmission densitometer, 'CIE standard
+illuminant A, as modified by a typical heat-absorbing filter'; s_a:
+reflection densitometer. Only needed to split a spectral product into
+source and receiver: density itself needs the product alone.
+Verified: s_a is cie_illuminant_a.csv rounded to integers."""
+
+# --------------------------------------------------------------------
+# Academy Printing Density
+# Carrier: SMPTE's public document site (pub.smpte.org), the CSV
+# elements of ST 2065-2:2020. (c) SMPTE; the documents are published
+# openly, the elements' readme licenses only SMPTE's XML schemas
+# (BSD-3) and names no licence for the CSV tables.
+# --------------------------------------------------------------------
+
+[[dataset]]
+file = "smpte_2065_2_apd.csv"
+columns = "wavelength_nm,r,g,b"
+quantity = "Academy Printing Density (APD) spectral responsivities, peak normalized to 1"
+kind = "standard"
+source = "SMPTE ST 2065-2:2020, element st2065-2a-2020.csv"
+url = "https://pub.smpte.org/doc/st2065-2/20200527-pub/st2065-2-20200527-pub.zip"
+sha256 = "7bdff67862fb1a7c8e329f0c89743cf3716b34f02406ed4b206d9591c2e3c36c"
+retrieved = "2026-11-16"
+notes = """
+360-730 nm, 2 nm, linear. The product of the influx spectrum S_APD
+(smpte_2065_2_influx.csv) and the spectral sensitivities of
+'contemporary motion picture print films such as those of the Kodak
+Vision family, of the Fujifilm Eterna family, and of Fujifilm F-CP'.
+APD_c = -log10(sum(P_c T) / sum(P_c)), transmittance sampled at 5 nm
+or finer (4.1.3, eq. 1).
+Verified: equals Table A.1 of ST 2065-2:2012 in all 186 rows
+(sha256 80b1ba6966846c34dbb7003cf63894613fe03df6332cb8f607868ce05a6bfc62);
+peaks 1 at 692, 550, 466 nm.
+
+ADX (ST 2065-3:2020 eq. 1, 2): ADX10 = 500 k (APD - APD_Dmin) + 95,
+ADX16 = 8000 k (APD - APD_Dmin) + 1520, k = 1.00, 0.92, 0.95 for
+R, G, B.
+
+ADX to ACES 'universal unbuild', from the Academy CTL
+ACEScsc.Academy.ADX10_to_ACES.ctl (aces-dev v1.3, ACES licence,
+sha256 740c5fda7d9e75557eda2599041aa19dd3c6cad51f98c5cca34a3de01affe1f2).
+Not in any SMPTE document; a model of a generic negative.
+1. CDD = (ADX10 - 95) / 500
+2. CID = CDD x CDD_TO_CID (row vector times matrix), CDD_TO_CID =
+   [[0.75573, 0.05901, 0.16134], [0.22197, 0.96928, 0.07406],
+    [0.02230, -0.02829, 0.76460]]
+3. log E = lerp of (CID, log E) below CID 0.6:
+   (-0.19, -6.0), (0.01, -2.721718645), (0.028, -2.521718645),
+   (0.054, -2.321718645), (0.095, -2.121718645), (0.145, -1.921718645),
+   (0.22, -1.721718645), (0.3, -1.521718645), (0.4, -1.321718645),
+   (0.5, -1.121718645), (0.6, -0.926545676714876);
+   above: log E = (100/55) CID - REF_PT,
+   REF_PT = (7120 - 1520)/8000 x (100/55) - log10(0.18)
+4. ACES = 10^(log E) x EXP_TO_ACES, EXP_TO_ACES =
+   [[0.72286, 0.11923, 0.01427], [0.12630, 0.76418, 0.08213],
+    [0.15084, 0.11659, 0.90359]]"""
+
+[[dataset]]
+file = "smpte_2065_2_influx.csv"
+columns = "wavelength_nm,power"
+quantity = "APD influx spectrum S_APD: additive printer light, relative spectral power (1 at 560 nm)"
+kind = "standard"
+source = "SMPTE ST 2065-2:2020 Annex A (informative), element st2065-2b-2020.csv"
+url = "https://pub.smpte.org/doc/st2065-2/20200527-pub/st2065-2-20200527-pub.zip"
+sha256 = "7bdff67862fb1a7c8e329f0c89743cf3716b34f02406ed4b206d9591c2e3c36c"
+retrieved = "2026-11-16"
+notes = """
+360-730 nm, 2 nm. 'Models the lamp house of a Bell & Howell Model C
+motion picture printer, filtered by an Eastman Kodak Wratten Filter
+No. 2B': tungsten light split by dichroic mirrors into red, green and
+blue, recombined. It is the sum of the three channels at one printer
+setting; the separate channel bands are not published.
+Verified: equals Table B.1 of ST 2065-2:2012 in all 186 rows."""
+
+# --------------------------------------------------------------------
+# Sensitometry illuminants, a projector lamp, a test target
+# Carrier: the colour-science package v0.4.7 (BSD-3-Clause), dataset
+# modules read as text.
+# --------------------------------------------------------------------
+
+[[dataset]]
+file = "iso_7589_illuminants.csv"
+columns = "wavelength_nm,daylight,studio_tungsten,photoflood"
+quantity = "ISO 7589 illuminants for sensitometry, relative spectral power (100 at 560 nm)"
+kind = "standard"
+source = "ISO 7589:2002, as carried by colour-science v0.4.7 (DATA_ILLUMINANTS_ISO)"
+url = "https://raw.githubusercontent.com/colour-science/colour/v0.4.7/colour/colorimetry/datasets/illuminants/sds.py"
+sha256 = "0f018d185192d6b09be8c38eb7516a9a11acd27cc6c2259c4f7e46eacf37a3e5"
+retrieved = "2026-11-16"
+notes = """
+350-690 nm, 10 nm. Carrier licence BSD-3-Clause; one carrier only, the
+standard itself was not seen. These are the carrier's 'Photographic
+Daylight', 'Studio Tungsten' and 'Photoflood': the light in front of
+the camera lens. Its 'Sensitometric' illuminants, the ones a film is
+exposed to, equal these times iso_7589_lens.csv in every cell, so they
+are not stored. Its printer illuminant and diffuser are left out.
+Verified: daylight equals cie_illuminant_d55.csv rounded to integers;
+photoflood equals a 3400 K Planckian within 0.51. Studio tungsten is
+not Planckian: it follows 3200 K above 550 nm within 5 % and falls
+below it towards the UV (0.91 of it at 450 nm, 0.12 at 350 nm)."""
+
+[[dataset]]
+file = "iso_7589_lens.csv"
+columns = "wavelength_nm,transmittance"
+quantity = "ISO standard camera lens, relative spectral transmittance"
+kind = "standard"
+source = "ISO 7589:2002, as carried by colour-science v0.4.7 (DATA_LENSES_ISO)"
+url = "https://raw.githubusercontent.com/colour-science/colour/v0.4.7/colour/characterisation/datasets/lenses/sds.py"
+sha256 = "6b6b6565d1a1e63f2a72bcffef48e562bc30a76d9001655b509c72ebd819ec13"
+retrieved = "2026-11-16"
+notes = """
+350-690 nm, 10 nm. Carrier licence BSD-3-Clause; one carrier only.
+Verified: within 0-1; photographic x lens = sensitometric illuminant
+for all three illuminants."""
+
+[[dataset]]
+file = "lamp_xenon_kinoton_75p.csv"
+columns = "wavelength_nm,power"
+quantity = "Xenon cinema projector 'Kinoton 75P', spectral power, arbitrary units"
+kind = "measured"
+source = "colour-science v0.4.7 (DATA_LIGHT_SOURCES_COMMON, 'Kinoton 75P')"
+url = "https://raw.githubusercontent.com/colour-science/colour/v0.4.7/colour/colorimetry/datasets/light_sources/sds.py"
+sha256 = "ffe2e33c48233c20a5ecaf425b68eb75e59ef7abf766ce35a9f0967229d8f6bf"
+retrieved = "2026-11-16"
+notes = """
+380-780 nm, 2 nm. Carrier licence BSD-3-Clause. Weak provenance: the
+carrier cites only 'Borer, T. (2017). Private Discussion with
+Mansencal, T. and Shaw, N.', with no instrument, conditions or lamp
+type; colour files it under 'Projectors and Xenon Arc Lamps' and calls
+it the closest spectral match to the DCI-P3 white. No tabulated xenon
+spectrum from a lamp maker or a standard was found.
+Verified: all positive; x = 0.3153, y = 0.3329 (about 6300 K), as
+expected of xenon."""
+
+[[dataset]]
+file = "target_colorchecker_classic.csv"
+columns = "wavelength_nm,dark_skin,light_skin,blue_sky,foliage,blue_flower,bluish_green,orange,purplish_blue,moderate_red,purple,yellow_green,orange_yellow,blue,green,red,yellow,magenta,cyan,white_9_5,neutral_8,neutral_6_5,neutral_5,neutral_3_5,black_2"
+quantity = "ColorChecker Classic, spectral reflectance factor of the 24 patches (BabelColor average)"
+kind = "measured"
+source = "BabelColor, 'ColorChecker RGB and spectra' (2012), as carried by colour-science v0.4.7 (DATA_BABELCOLOR_AVERAGE)"
+url = "https://raw.githubusercontent.com/colour-science/colour/v0.4.7/colour/characterisation/datasets/colour_checkers/sds.py"
+sha256 = "bc9598037a33cf09ccc2916c7fbde698127f68421ca687ca2049174ca8226bbc"
+retrieved = "2026-11-16"
+notes = """
+380-730 nm, 10 nm, 3 decimals. Columns in chart order, row by row.
+Mean of 30 charts measured 45/0 (24 of them with i1Pro), published
+in 2012: older than X-Rite's reformulation of November 2014. Licence: 'BabelColor ColorChecker data:
+Copyright (C) 2004-2012 Danny Pascale (www.babelcolor.com); used by
+permission', inside a BSD-3-Clause package. BabelColor's own download
+states no licence, so colour's copy is the one stored.
+Verified: BabelColor's spreadsheet (6 decimals, sha256 of the zip
+6ec58d7b72b5d0a7372928a552982cf9b613d459de3d0f1214a188ef31d1211f)
+agrees within rounding, 0.0005; grey scale under D65 has
+Y = 0.912, 0.589, 0.360, 0.191, 0.089, 0.032."""
+
+# --------------------------------------------------------------------
+# Digital cameras, for camera scanning
+# Carrier: rawtoaces-data of the Academy Software Foundation
+# (Apache-2.0), commit e9b8503. Each file names 'wetadigital' as its
+# creator and 'lightsaber' as the measurement equipment, nothing more.
+# --------------------------------------------------------------------
+
+[[dataset]]
+file = "camera_canon_eos_5d_mark_ii.csv"
+columns = "wavelength_nm,r,g,b"
+quantity = "Canon EOS 5D Mark II, relative spectral sensitivity"
+kind = "measured"
+source = "AcademySoftwareFoundation/rawtoaces-data, data/camera/Canon_EOS_5D_Mark_II_380_780_5.json"
+url = "https://raw.githubusercontent.com/AcademySoftwareFoundation/rawtoaces-data/e9b8503cf8a0641f40e5345d9757bde60c15f423/data/camera/Canon_EOS_5D_Mark_II_380_780_5.json"
+sha256 = "3dd2394e07f00c3fff51de631394ff67b4b72463657f4383ac14855969b93c14"
+retrieved = "2026-11-16"
+notes = """
+380-780 nm, 5 nm, linear, scaled to green peak 1; 6 significant digits
+of the source's floats. Licence Apache-2.0. The source's ends are not
+measurements: 380-390 nm is a straight ramp and the far red a
+constant tail.
+Verified: non-negative, peaks at 600, 520, 460 nm. Against the
+independent measurement of Jiang et al., WACV 2013 (another body,
+400-720 nm at 10 nm): each channel correlates above 0.99 and differs
+by at most 0.16 of its peak, on the steep blue edge."""
+
+[[dataset]]
+file = "camera_canon_eos_r5.csv"
+columns = "wavelength_nm,r,g,b"
+quantity = "Canon EOS R5, relative spectral sensitivity"
+kind = "measured"
+source = "AcademySoftwareFoundation/rawtoaces-data, data/camera/Canon_EOS_R5_380_780_5.json"
+url = "https://raw.githubusercontent.com/AcademySoftwareFoundation/rawtoaces-data/e9b8503cf8a0641f40e5345d9757bde60c15f423/data/camera/Canon_EOS_R5_380_780_5.json"
+sha256 = "6d35746dc44a3e44f3cf7939e957c15bc3f3c62b07a674749b42c140fc00df29"
+retrieved = "2026-11-16"
+notes = """
+380-780 nm, 5 nm, linear, scaled to green peak 1. Licence Apache-2.0.
+Ends padded as in camera_canon_eos_5d_mark_ii.csv. One carrier only.
+Verified: non-negative, peaks at 590, 520, 460 nm."""
+
+[[dataset]]
+file = "camera_nikon_d850.csv"
+columns = "wavelength_nm,r,g,b"
+quantity = "Nikon D850, relative spectral sensitivity"
+kind = "measured"
+source = "AcademySoftwareFoundation/rawtoaces-data, data/camera/Nikon_D850_380_780_5.json"
+url = "https://raw.githubusercontent.com/AcademySoftwareFoundation/rawtoaces-data/e9b8503cf8a0641f40e5345d9757bde60c15f423/data/camera/Nikon_D850_380_780_5.json"
+sha256 = "8a22f9092a4c19fc128f3f8fb0dae6d5e67e17b5d9c01f646024efaacdbed9d0"
+retrieved = "2026-11-16"
+notes = """
+380-780 nm, 5 nm, linear, scaled to green peak 1. Licence Apache-2.0.
+Ends padded as in camera_canon_eos_5d_mark_ii.csv. One carrier only.
+Verified: non-negative, peaks at 590, 520, 470 nm."""
+
+[[dataset]]
+file = "camera_sony_ilce_7rm4.csv"
+columns = "wavelength_nm,r,g,b"
+quantity = "Sony ILCE-7RM4 (A7R IV), relative spectral sensitivity"
+kind = "measured"
+source = "AcademySoftwareFoundation/rawtoaces-data, data/camera/Sony_ILCE-7RM4_380_780_5.json"
+url = "https://raw.githubusercontent.com/AcademySoftwareFoundation/rawtoaces-data/e9b8503cf8a0641f40e5345d9757bde60c15f423/data/camera/Sony_ILCE-7RM4_380_780_5.json"
+sha256 = "2e2efe8ca7b92ba65e54029e751d8e363ba1e40dec513fd8d65f9357bc592033"
+retrieved = "2026-11-16"
+notes = """
+380-780 nm, 5 nm, linear, scaled to green peak 1. Licence Apache-2.0.
+Ends padded as in camera_canon_eos_5d_mark_ii.csv. One carrier only.
+Verified: non-negative, peaks at 590, 530, 460 nm."""
+
+[[dataset]]
+file = "camera_fujifilm_gfx_100.csv"
+columns = "wavelength_nm,r,g,b"
+quantity = "Fujifilm GFX 100, relative spectral sensitivity"
+kind = "measured"
+source = "AcademySoftwareFoundation/rawtoaces-data, data/camera/Fujifilm_GFX_100_380_780_5.json"
+url = "https://raw.githubusercontent.com/AcademySoftwareFoundation/rawtoaces-data/e9b8503cf8a0641f40e5345d9757bde60c15f423/data/camera/Fujifilm_GFX_100_380_780_5.json"
+sha256 = "d47bd7ec461fb9b0af29c248d5a1446df3db930d1f8e899debedf871b4d0939a"
+retrieved = "2026-11-16"
+notes = """
+380-780 nm, 5 nm, linear, scaled to green peak 1. Licence Apache-2.0.
+Ends padded as in camera_canon_eos_5d_mark_ii.csv. One carrier only.
+Verified: non-negative, peaks at 600, 535, 460 nm."""
+
+# --------------------------------------------------------------------
+# Kodak Wratten 2 filters
+# Carrier: Kodak's data sheets (kodak.com, (c) Eastman Kodak, no
+# licence stated). They are plots, not tables: digitized from the
+# vector art by tools/reference/kodak_wratten.py with tools/digitize.
+# Values are diffuse density, base included; transmittance = 10^-D.
+# 'While the data presented are typical of production coatings, they
+# do not represent standards which must be met by Eastman Kodak
+# Company.' One carrier each; overlays checked by eye.
+# --------------------------------------------------------------------
+
+[[dataset]]
+file = "filter_wratten_2b.csv"
+columns = "wavelength_nm,density"
+quantity = "Kodak Wratten 2 filter No. 2B (UV absorber), spectral diffuse density"
+kind = "measured"
+source = "Kodak, 'KODAK WRATTEN 2 Optical Filter / 2B' (2008-05)"
+url = "https://www.kodak.com/content/products-brochures/Film/Basic-Color-Filters-W2-2B.pdf"
+sha256 = "4359a84c75b786cead27c50f128dc0adc2ed2929c0393a224276cedcc74dd3e5"
+retrieved = "2026-11-16"
+notes = """
+Digitized (vector), resampled to 2 nm: the plot's vertices are dense
+but not on a grid; resolution about 0.3 nm and 0.002 D. The plot runs
+300-900 nm, density 0-3: the curve leaves the top below 382 nm.
+The filter in the APD reference printer.
+Verified: density above 1 at 390 nm, below 0.1 from 440 nm."""
+
+[[dataset]]
+file = "filter_wratten_2e.csv"
+columns = "wavelength_nm,density"
+quantity = "Kodak Wratten 2 filter No. 2E (UV absorber), spectral diffuse density"
+kind = "measured"
+source = "Kodak, 'KODAK WRATTEN 2 Optical Filter / 2E' (2008-05)"
+url = "https://www.kodak.com/content/products-brochures/Film/Basic-Color-Filters-W2-2E.pdf"
+sha256 = "33db8ec1dd62076c95222aa5efdce8fdca50586bbd213cf38c2f7b53f5628cc6"
+retrieved = "2026-11-16"
+notes = """
+Digitized (vector), resampled to 2 nm, as filter_wratten_2b.csv. The
+curve leaves the top of the plot (density 3) below 412 nm."""
+
+[[dataset]]
+file = "filter_wratten_80a.csv"
+columns = "wavelength_nm,density"
+quantity = "Kodak Wratten 2 filter No. 80A (3200 K to daylight), spectral diffuse density"
+kind = "measured"
+source = "Kodak, 'KODAK WRATTEN 2 Optical Filter / Conversion 80 Series' (2008-11)"
+url = "https://www.kodak.com/content/products-brochures/Film/Color-Conversion-Filters-W2-80-series.pdf"
+sha256 = "cc9ffab48dc3c645759328f2c014d4bb68d9c820fdc98fe67a68de323088d6ae"
+retrieved = "2026-11-16"
+notes = """
+Digitized (vector), resampled to 2 nm; the curve is plotted from 402
+to 698 nm. 80B, 80C and 80D are on the same sheet as dashed fills and
+were not read."""
+
+[[dataset]]
+file = "filter_wratten_85_series.csv"
+columns = "wavelength_nm,w85,w85b,w85c,w85n3,w85n6,w85n9"
+quantity = "Kodak Wratten 2 filters No. 85, 85B, 85C, 85N3, 85N6, 85N9 (daylight to tungsten), spectral diffuse density"
+kind = "measured"
+source = "Kodak, 'KODAK WRATTEN2 Optical Filter / Conversion 85 Series' (2019-06)"
+url = "https://www.kodak.com/content/products-brochures/Film/Color-Conversion-Filters-85-Series-Spectral-Transmittance.pdf"
+sha256 = "f02612c4293561c2a7798db9ec69a5ac260405623aabf44759809176e2262889"
+retrieved = "2026-11-16"
+notes = """
+400-700 nm, 10 nm: the sheet's own grid. It is a line chart with one
+vertex per table row, so the 31 vertices of each curve are the table;
+only density is read off the plot (about 0.0005 D).
+Verified: 85N3 is 85 plus 0.295 at 600-700 nm."""
+
+[[dataset]]
+file = "filter_wratten_81_series.csv"
+columns = "wavelength_nm,w81,w81a,w81b,w81c,w81d,w81ef"
+quantity = "Kodak Wratten 2 filters No. 81, 81A, 81B, 81C, 81D, 81EF (light balancing), spectral diffuse density"
+kind = "measured"
+source = "Kodak, 'KODAK WRATTEN2 Optical Filter / Light Balancing 81 Series' (2019-06)"
+url = "https://www.kodak.com/content/products-brochures/Film/Light-Balancing-Filters-81-Series-Spectral-Transmittance.pdf"
+sha256 = "da7073ce218982d8bdc1347dc05a883b3b1b7da420602a9e85d185efe061389b"
+retrieved = "2026-11-16"
+notes = """
+400-700 nm, 2 nm: the sheet's own grid, 151 vertices per curve, read
+as filter_wratten_85_series.csv. The source table has 3 decimals."""
+
+[[dataset]]
+file = "filter_wratten_96_nd.csv"
+columns = "wavelength_nm,nd_0_3,nd_0_6,nd_0_9"
+quantity = "Kodak Wratten 2 neutral density filters No. 96, densities 0.3, 0.6, 0.9: spectral diffuse density"
+kind = "measured"
+source = "Kodak, 'KODAK WRATTEN 2 Optical Neutral Density No. 96 Filter' / 0.3, 0.6 and 0.9 (2008-06)"
+url = "https://www.kodak.com/content/products-brochures/Film/Neutral-Density-No-96-Filters-W96-0-3ND.pdf"
+sha256 = "7ab3d4be2d240d5c2e1b6a971acb4f52c9ab15261c29a52dced91bf45a848d56"
+retrieved = "2026-11-16"
+notes = """
+Digitized (vector), resampled to 2 nm, three sheets merged on one
+grid; the curves are plotted from about 302 to 898 nm. `url` and
+`sha256` are of the 0.3 sheet; the others are ...-W96-0-6ND.pdf
+(sha256 5f6b68e6a916b0a737c999231831523f2daea4fa3129fbc0c920be83f7397e2e)
+and ...-W96-0-9ND.pdf
+(sha256 29ac30877b20dbc24de21025fca375cd353e70bceb1d5c257030b75fadd15db5).
+Not neutral outside the visible: denser in the UV, clearer above
+700 nm. Kodak has sheets for 0.1 to 4.0 as well.
+Verified: mean density at 450-650 nm is 0.316, 0.596, 0.850."""
+
+[[dataset]]
+file = "filter_wratten_cc_cyan.csv"
+columns = "wavelength_nm,cc025c,cc05c,cc10c,cc20c,cc30c,cc40c,cc50c"
+quantity = "Kodak Wratten 2 colour compensating filters, cyan CC025C to CC50C: spectral diffuse density"
+kind = "measured"
+source = "Kodak, 'KODAK WRATTEN2 Optical Filter / Color Compensating CYAN SERIES' (2019-07)"
+url = "https://www.kodak.com/content/products-brochures/Film/Color-Compensating-Filters-Cyan-Series-Spectral-Transmittance.pdf"
+sha256 = "4d8d8f6a0da8699c1a8c1708d68bd3ad91d133517072f349605c20f023322732"
+retrieved = "2026-11-16"
+notes = """
+Digitized (vector), 400-700 nm, 2 nm. The curves are dashed and drawn
+as filled outlines: the middle of each dash is sampled every 0.5 nm,
+gaps between dashes (under 8 nm) are bridged linearly, every fourth
+sample is kept. Estimated accuracy 0.003 D, worse on the steep flanks
+of the dashed curves. Axes calibrated on the tick labels. A cell is empty
+where a curve ends in a gap before 700 nm.
+Verified: CC50C peaks 0.47 above its base (0.537 against 0.066)."""
+
+[[dataset]]
+file = "filter_wratten_cc_magenta.csv"
+columns = "wavelength_nm,cc025m,cc05m,cc10m,cc20m,cc30m,cc40m,cc50m"
+quantity = "Kodak Wratten 2 colour compensating filters, magenta CC025M to CC50M: spectral diffuse density"
+kind = "measured"
+source = "Kodak, 'KODAK WRATTEN2 Optical Filter / Color Compensating MAGENTA SERIES' (2019-07)"
+url = "https://www.kodak.com/content/products-brochures/Film/Color-Compensating-Filters-Magenta-Series-Spectral-Transmittance.pdf"
+sha256 = "b35310b9723f21d43844fba09f9272f454c9a71f726e6e70730f2866829033c5"
+retrieved = "2026-11-16"
+notes = """
+Digitized as filter_wratten_cc_cyan.csv.
+Verified: CC50M peaks 0.50 above its base (0.537 against 0.040)."""
+
+[[dataset]]
+file = "filter_wratten_cc_yellow.csv"
+columns = "wavelength_nm,cc025y,cc05y,cc10y,cc20y,cc30y,cc40y,cc50y"
+quantity = "Kodak Wratten 2 colour compensating filters, yellow CC025Y to CC50Y: spectral diffuse density"
+kind = "measured"
+source = "Kodak, 'KODAK WRATTEN2 Optical Filter / Color Compensating YELLOW SERIES' (2019-07)"
+url = "https://www.kodak.com/content/products-brochures/Film/Color-Compensating-Filters-Yellow-Series-Spectral-Transmittance.pdf"
+sha256 = "9d32825e23fe417ae72b46c6f424d33f31da216a1e1488417126e639b644f276"
+retrieved = "2026-11-16"
+notes = """
+Digitized as filter_wratten_cc_cyan.csv.
+Verified: CC50Y peaks 0.52 above its base (0.562 against 0.041)."""

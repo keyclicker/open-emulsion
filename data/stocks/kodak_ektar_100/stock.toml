@@ -1,0 +1,74 @@
+id = "kodak_ektar_100"
+name = "Kodak Professional Ektar 100"
+manufacturer = "kodak"
+kind = "negative"
+process = "C-41"
+balance = "daylight"
+speed = 100
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow", "granularity.rms", "base.antihalation"]
+
+[base]
+material = "polyester"        # "ESTAR Thick Base"
+thickness_um = 100            # 135 and 120; sheets: 190
+notes = "The 2016-02 revision lists acetate for the roll formats: 0.13 mm (135), 0.10 mm (120). Antihalation is not stated."
+
+[source]
+publication = "E-4046"
+title = "KODAK PROFESSIONAL EKTAR 100 Film"
+date = "2025-01"
+url = "https://www.kodakprofessional.com/sites/default/files/2025-07/e4046.pdf"
+sha256 = "38a41d47ad006cd563793033f83c8f9ef6cdd3c8300695c31facfc71d368f8db"
+retrieved = "2026-11-16"
+notes = "Curve paths are the same as in the 2016-02 revision (https://imaging.kodakalaris.com/sites/default/files/files/products/e4046_ektar_100.pdf, sha256 e39971d16dc8679fb92742a229c237acde5b0dddb0428a708f8ad68d7a1d5590)."
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Exposure: Daylight; Effective Exposure: 1/25 Second; Densitometry: Status M; Density: 0.2>D-min"
+figure = "p. 4, Spectral-Sensitivity Curves"
+digitized = "vector"
+
+[dye_density]
+normalization = "Typical densities for a midscale neutral subject and D-min."
+figure = "p. 4, Spectral-Dye-Density Curves"
+digitized = "vector"
+notes = "Only D-min and midscale neutral are published; no per-dye curves. Both curves stop at 685 nm."
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight"
+axis = "lux_seconds"
+log_h_ref = -0.84
+figure = "p. 4, Characteristic Curves"
+digitized = "vector"
+
+[mtf]
+conditions = "Exposure: Daylight; Process: C-41"
+figure = "p. 4, Modulation Transfer Function"
+digitized = "vector"
+
+[granularity]
+definition = "Print Grain Index; replaces rms granularity and cannot be compared to it"
+print_grain_index = [
+    { format = "135", print = "4x6 in", magnification = 4.4, pgi_less_than = 25 },
+    { format = "135", print = "8x10 in", magnification = 8.8, pgi = 38 },
+    { format = "135", print = "16x20 in", magnification = 17.8, pgi = 66 },
+    { format = "120 (6x6 cm)", print = "4x6 in", magnification = 2.6, pgi_less_than = 25 },
+    { format = "120 (6x6 cm)", print = "8x10 in", magnification = 4.4, pgi_less_than = 25 },
+    { format = "120 (6x6 cm)", print = "16x20 in", magnification = 8.8, pgi = 38 },
+    { format = "4x5 in", print = "4x6 in", magnification = 1.2, pgi_less_than = 25 },
+    { format = "4x5 in", print = "8x10 in", magnification = 4.0, pgi_less_than = 25 },
+    { format = "4x5 in", print = "16x20 in", magnification = 8.0, pgi_less_than = 25 },
+    { format = "8x10 in", print = "4x6 in", magnification = 0.6, pgi_less_than = 25 },
+    { format = "8x10 in", print = "8x10 in", magnification = 1.0, pgi_less_than = 25 },
+    { format = "8x10 in", print = "16x20 in", magnification = 2.0, pgi_less_than = 25 },
+]
+notes = "\"25 is the visual threshold for perception of grain.\" The 4x5 in magnifications (1.2X, 4X, 8X) are as printed."
+
+# Red Status M density of a normally exposed and processed negative
+[normal_exposure]
+definition = "a normally exposed and processed color negative measured through the red filter should have the approximate densities listed below"
+figure = "p. 3, Judging Negative Exposures"
+gray_card_red_density = [0.77, 0.87]
+gray_scale_lightest_step_red_density = [1.13, 1.23]
+forehead_light_red_density = [1.08, 1.18]
+forehead_dark_red_density = [0.93, 1.03]

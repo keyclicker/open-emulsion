@@ -1,0 +1,111 @@
+id = "kodak_vision3_50d_5203"
+name = "Kodak Vision3 50D Color Negative Film 5203 / 7203"
+manufacturer = "kodak"
+kind = "negative"
+process = "ECN-2"
+balance = "daylight"          # "balanced for exposure with daylight illumination (5500K)"
+speed = 50                    # EI 50 daylight; tungsten 12 with 80A filter
+missing = []
+notes = """
+The current sheet (H-1-5203, 2026-03) embeds its figures as bitmaps.
+The same figures are vector art in the H-1-5203t revision of 2015-07
+on kodak.com: all curves are read from that one.
+The 2026 sheet describes a changed product: "An Anti-halation undercoat
+replaces the traditional remjet backing layer." It still prints the
+figures of the rem-jet film, so no curve here is known to be measured
+on the AHU film."""
+
+[base]
+material = "acetate"          # 2026: "an acetate safety base"; thickness not stated
+antihalation = "dye_layer"    # 2026: anti-halation undercoat; 2015 (the curves): "rem-jet backing"
+
+[source]
+publication = "H-1-5203"
+title = "KODAK VISION3 50D Color Negative Film 5203 / 7203"
+date = "2026-03"
+url = "https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-50D-5203-7203-technical-information.pdf"
+sha256 = "b4613661abed641671329eff3bd7d5686b268eb26b954ef1c27ea68f363caca6"
+retrieved = "2026-11-16"
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Effective Exposure: 1/10 sec; Process: ECN-2; Densitometry: Status M; Density: 0.2>D-min"
+figure = "p. 4, Spectral Sensitivity Curves"
+digitized = "vector"
+source = { publication = "H-1-5203t", date = "2015-07", url = "https://www.kodak.com/content/products-brochures/Film/VISION3-50D-Color-Negative-Film-7203-TECHNICAL-DATA.pdf", sha256 = "adf0dedd974323b4e5d53a54023cd72bc85f447f5f814eb7882774c145d10eeb" }
+notes = """
+Curves run into the floor of the plot (log sensitivity 0.0): the last
+value of each branch is that floor, not an end of the response."""
+
+[dye_density]
+normalization = "Process: ECN-2; D-mins subtracted"
+note_printed = "Note: Cyan, Magenta, and Yellow Dye Curves are peak-normalized."
+figure = "p. 5, Spectral Dye Density Curves"
+digitized = "vector"
+source = { publication = "H-1-5203t", date = "2015-07", url = "https://www.kodak.com/content/products-brochures/Film/VISION3-50D-Color-Negative-Film-7203-TECHNICAL-DATA.pdf", sha256 = "adf0dedd974323b4e5d53a54023cd72bc85f447f5f814eb7882774c145d10eeb" }
+notes = """
+`midscale` is "Midscale Neutral", `dmin` the dashed "Minimum Density"
+curve. The axis runs 400-800 nm; every curve stops at 760 nm."""
+
+[curves]
+densitometry = "status_m"
+exposure = "5500K Daylight 1/50 sec"
+conditions = "Process: ECN-2; Densitometry: Status M"
+axis = "lux_seconds"
+gray_log_exposure = -0.515    # printed over stop 0 of "Camera Stops", see notes
+camera_stops = { zero_log_exposure = -0.515, log_exposure_per_stop = 0.3146 }
+figure = "p. 4, Sensitometric Curves"
+digitized = "vector"
+source = { publication = "H-1-5203t", date = "2015-07", url = "https://www.kodak.com/content/products-brochures/Film/VISION3-50D-Color-Negative-Film-7203-TECHNICAL-DATA.pdf", sha256 = "adf0dedd974323b4e5d53a54023cd72bc85f447f5f814eb7882774c145d10eeb" }
+notes = """
+"LOG EXPOSURE (lux-seconds)" (top) carries three ticks, -3.03, -0.515
+and 2.006, over stops -8, 0 and 8 of "Camera Stops" (bottom, 17 uniform
+ticks): 0.3146 log H per stop as drawn, not 0.301. The sheet does not
+say that stop 0 is the 18 % gray card; -0.515 is its only marked
+exposure.
+Density is calibrated on the frame bottom (0.0) and the ticks at 1.0
+and 2.0. The frame top, labelled 3.0, lies at 2.97 on that scale (1 %):
+it is not used."""
+
+[mtf]
+conditions = "Exposure: 5500K Daylight; Process: ECN-2; Densitometry: Status M"
+figure = "p. 3, Modulation-Transfer Function Curves"
+digitized = "vector"
+source = { publication = "H-1-5203t", date = "2015-07", url = "https://www.kodak.com/content/products-brochures/Film/VISION3-50D-Color-Negative-Film-7203-TECHNICAL-DATA.pdf", sha256 = "adf0dedd974323b4e5d53a54023cd72bc85f447f5f814eb7882774c145d10eeb" }
+notes = """
+The frequency grid runs 1 to 700 cycles/mm, but the printed numbers
+(1 ... 200) sit where the 1-600 grid of the sister sheets has them, so
+they miss their grid lines by up to 3.8 pt (5 % in frequency at 100).
+Calibrated on the 25 grid lines: the curves then span 2.50 to 80.0
+cycles/mm, as in every other sheet of the family. On the numbers they
+would span 2.44 to 72.
+Labelled B, G, R from the top at 80 cycles/mm. As published, this 50D
+film reads lower at 80 cycles/mm (r 11 %, g 18 %, b 23 %) than the
+500T (r 39 %, g 30 %, b 16 %)."""
+
+[granularity]
+definition = """
+Diffuse rms Granularity Curves. Process: ECN-2. "Read with a
+microdensitometer, (red, green, blue) using a 48-micrometer aperture."
+Right axis "GRANULARITY SIGMA D", logarithmic, 0.001 to 0.10: "Read the
+number and multiply by 1000 for the rms value." "Note: This curve
+represents granularity based on modified measuring techniques.
+Sensitometric and Diffuse RMS Granularity curves are produced on
+different equipment. A slight variation in curve shape may be
+noticed." """
+axis = "relative"             # "LOG RELATIVE EXPOSURE", 0.0 to 5.0
+density_file = "granularity_density.csv"
+figure = "p. 4, Diffuse rms Granularity Curves"
+digitized = "vector"
+source = { publication = "H-1-5203t", date = "2015-07", url = "https://www.kodak.com/content/products-brochures/Film/VISION3-50D-Color-Negative-Film-7203-TECHNICAL-DATA.pdf", sha256 = "adf0dedd974323b4e5d53a54023cd72bc85f447f5f814eb7882774c145d10eeb" }
+notes = """
+`granularity.csv` holds sigma_D x 1000 (the rms value) against LOG
+RELATIVE EXPOSURE: the figure gives no lux-second scale. The sheet
+reads granularity against density through the density curves drawn in
+the same figure: those are in `granularity_density.csv`
+(log_exposure,r,g,b). They differ from the Sensitometric Curves figure
+(other equipment)."""
+
+[exposure]
+indexes = "Daylight (5500K): 50; Tungsten (3200K): 12 (with 80A filter)"
+reciprocity = "You do not need to make any filter corrections or exposure adjustments for exposure times from 1/1000 of a second to 1 second."

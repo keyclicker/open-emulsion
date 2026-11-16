@@ -1,0 +1,93 @@
+id = "kodak_portra_800"
+name = "Kodak Professional Portra 800"
+manufacturer = "kodak"
+kind = "negative"
+process = "C-41"
+balance = "daylight"
+speed = 800
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow", "granularity.rms", "base.antihalation"]
+
+[base]
+material = "polyester"        # "ESTAR Thick Base"
+thickness_um = 100            # 135 and 120
+notes = "The 2016-02 revision lists acetate: 0.13 mm (135), 0.11 mm (120). Antihalation is not stated."
+
+[source]
+publication = "E-4040"
+title = "KODAK PROFESSIONAL PORTRA 800 Film"
+date = "2025-01"
+url = "https://www.kodakprofessional.com/sites/default/files/2025-07/e4040.pdf"
+sha256 = "13581198dffa01c5a2a38ab87d96a73cf2e2755b6514d55c65206fe621a60b5a"
+retrieved = "2026-11-16"
+notes = "Curve paths are the same as in the 2016-02 revision (https://imaging.kodakalaris.com/sites/default/files/files/products/e4040_portra_800.pdf, sha256 9482510dfaaff7349f304905a645c096864b2789d245ee0b646ef5102330b7b9)."
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Exposure: Daylight; Effective Exposure: 1/200 sec; Densitometry: Status M; Density: 0.2>D-min"
+figure = "p. 4, Spectral-Sensitivity Curves"
+digitized = "vector"
+
+[dye_density]
+normalization = "Typical densities for a midscale neutral subject and D-min."
+conditions = "Process: C-41"
+figure = "p. 5, Spectral-Dye-Density Curves"
+digitized = "vector"
+notes = "Only D-min and midscale neutral are published; no per-dye curves."
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight"
+axis = "lux_seconds"
+log_h_ref = -1.74
+figure = "p. 4, Characteristic Curves, EI 800"
+digitized = "vector"
+notes = "Normal process. The -2.0 and -3.0 labels of the log exposure axis are swapped in print; the ticks are evenly spaced. Push-process variants are in curves_push1.csv and curves_push2.csv."
+
+# Same columns as curves.csv
+[curves_push1]
+file = "curves_push1.csv"
+densitometry = "status_m"
+exposure = "Daylight"
+process = "1 Stop Push"
+exposure_index = 1600
+axis = "lux_seconds"
+log_h_ref = -1.74
+figure = "p. 4, Characteristic Curves, EI 1600 (Push 1)"
+digitized = "vector"
+
+[curves_push2]
+file = "curves_push2.csv"
+densitometry = "status_m"
+exposure = "Daylight"
+process = "2 Stop Push"
+exposure_index = 3200
+axis = "lux_seconds"
+log_h_ref = -1.74
+figure = "p. 4, Characteristic Curves, EI 3200 (Push 2)"
+digitized = "vector"
+
+[mtf]
+conditions = "Exposure: Daylight; Process: C-41"
+figure = "p. 5, Modulation Transfer Function"
+digitized = "vector"
+
+[granularity]
+definition = "Print Grain Index; replaces rms granularity and cannot be compared to it"
+print_grain_index = [
+    { format = "135", print = "4x6 in", magnification = 4.4, pgi = 48 },
+    { format = "135", print = "8x10 in", magnification = 8.8, pgi = 70 },
+    { format = "135", print = "16x20 in", magnification = 17.8, pgi = 99 },
+    { format = "120 (6x6 cm)", print = "4x6 in", magnification = 2.6, pgi = 36 },
+    { format = "120 (6x6 cm)", print = "8x10 in", magnification = 4.4, pgi = 48 },
+    { format = "120 (6x6 cm)", print = "16x20 in", magnification = 8.8, pgi = 70 },
+]
+
+# Red Status M density of a normally exposed and processed negative
+[normal_exposure]
+definition = "a normally exposed and processed color negative measured through the red filter should have the approximate densities listed below"
+figure = "p. 3, Judging Negative Exposures"
+gray_card_red_density = [0.75, 0.95]
+gray_scale_lightest_step_red_density = [1.00, 1.20]
+forehead_light_red_density = [0.95, 1.25]
+forehead_dark_red_density = [0.75, 1.10]
+notes = "EI 800. Push 1 (EI 1600): gray card 0.85 to 1.05, gray scale 1.20 to 1.40, forehead 1.10 to 1.40 (light), 0.90 to 1.25 (dark). Push 2 (EI 3200): gray card 0.95 to 1.15, gray scale 1.40 to 1.60, forehead 1.25 to 1.55 (light), 1.00 to 1.35 (dark)."

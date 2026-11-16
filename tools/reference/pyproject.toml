@@ -1,0 +1,14 @@
+[project]
+name = "oe-reference"
+version = "0.1.0"
+description = "Fetch standard tables and device spectra into data/reference"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "pillow>=10.0",
+    "pymupdf>=1.24",
+    "xlrd>=2.0",
+]
+
+[tool.uv]
+package = false

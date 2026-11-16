@@ -1,0 +1,53 @@
+id = "kodak_ultramax_400"
+name = "Kodak UltraMax 400"
+manufacturer = "kodak"
+kind = "negative"
+process = "C-41"
+balance = "daylight"
+speed = 400
+missing = ["mtf", "dye_density.cyan", "dye_density.magenta", "dye_density.yellow", "granularity.rms", "base"]
+
+[source]
+publication = "E-7023"
+title = "KODAK ULTRA MAX 400 Film"
+date = "2016-02"
+url = "https://kodakprofessional.com/sites/default/files/wysiwyg/pro/resources/E7023_max_400.pdf"
+sha256 = "598f44c39c2cd420554d9e7395ce7213e8bf9f1815fbf550dadaeb625826c77d"
+retrieved = "2026-11-16"
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Exposure: Daylight; Effective Exposure: 1/100 sec; Densitometry: Status M; Density: 0.2>D-min"
+figure = "p. 4, Spectral-Sensitivity Curves"
+digitized = "vector"
+
+[dye_density]
+normalization = "Typical densities for a midscale neutral subject and D-min."
+conditions = "Process: C-41"
+figure = "p. 4, Spectral-Dye-Density Curves"
+digitized = "vector"
+notes = "Only D-min and midscale neutral are published; no per-dye curves. The midscale path stops 0.3 pt (0.5 nm) short of the 400 nm frame edge, which its round cap covers: the end vertex is moved onto the edge. The frame and ticks are drawn twice, up to 0.18 pt (0.002 D) apart; the set drawn with the curves is used."
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight"
+process = "C-41"
+axis = "lux_seconds"
+log_h_ref = -1.44
+figure = "p. 4, Characteristic Curves"
+digitized = "vector"
+
+[granularity]
+definition = "Print Grain Index; replaces rms granularity and cannot be compared to it"
+print_grain_index = [
+    { format = "135", print = "4x6 in", magnification = 4.4, pgi = 46 },
+]
+
+# Red Status M density of a normally exposed and processed negative
+[normal_exposure]
+definition = "a normally exposed color negative measured through the red filter should have the approximate densities listed below"
+figure = "p. 3, Judging Negative Exposures"
+gray_card_red_density = [0.80, 1.00]
+gray_scale_lightest_step_red_density = [1.20, 1.40]
+forehead_light_red_density = [1.10, 1.40]
+forehead_dark_red_density = [0.85, 1.25]

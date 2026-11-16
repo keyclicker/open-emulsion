@@ -1,0 +1,114 @@
+id = "kodak_vision_premier_2393"
+name = "Kodak Vision Premier Color Print Film 2393"
+manufacturer = "kodak"
+kind = "print_film"
+process = "ECP-2B"            # as printed in 1998; later sheets of the family say ECP-2D / ECP-2E
+missing = ["dye_density.dmin"]
+notes = """
+Discontinued film: kodak.com has no sheet for it. The only edition
+found is H-1-2393t, "New 9-98". The file is a third-party mirror
+(juneleung.github.io/filmdoc) named after Kodak's own
+`.../motion/products/lab/h12393t.pdf`, which web.archive.org lists
+(capture 20071102015140) but would not serve to this machine, so the
+copy is not checked against it. The same mirror's `lab_h12383t.pdf`
+is byte-identical to the U.S. National Archives' copy of that sheet."""
+
+[base]
+material = "polyester"        # ESTAR
+thickness_um = 120            # "an 120 micrometre (0.0047-inch) ESTAR Base"
+antihalation = "dye_layer"    # solid particle dyes under the emulsion, no rem-jet
+
+[source]
+publication = "H-1-2393t"
+title = "KODAK VISION Premier Color Print Film / 2393"
+date = "1998-09"
+url = "https://juneleung.github.io/filmdoc/Kodak/Print/lab_h12393t.pdf"
+sha256 = "4161603879617d1d1e91478a22368e18ccb9247dfe3d3ee10d5afda7a0a978a7"
+retrieved = "2026-11-16"
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (ergs/cm^2) required to produce specified density"
+conditions = "Effective Exposure: Tungsten exp. 1/50 sec; Process: ECP-2B; Density: 1.0"
+figure = "p. 5, Spectral-Sensitivity Curves (F010_0059AC)"
+digitized = "vector"
+notes = """
+Curves run into the floor of the plot (log sensitivity -3.0): the
+last value of each branch is that floor, not an end of the response.
+Left out: an unlabelled branch from (358 nm, -0.66) down to (388 nm,
+-2.97). Nothing in the figure says which record it belongs to.
+Printed under the figure: "The spectral sensitivity of VISION Premier
+Color Print Film / 2393 more closely matches EASTMAN EXR Color
+Intermediate Film 5244, 2244." """
+
+[dye_density]
+normalization = "Typical densities for a midscale neutral subject and D-min. Process: ECP-2B"
+figure = "p. 5, Spectral-Dye-Density Curves (F010_0060AC)"
+digitized = "vector"
+notes = """
+Column `midscale` is the curve labelled "Visual Neutral". The caption
+names D-min but no minimum density curve is plotted. Peaks: 1.08
+(cyan), 0.86 (magenta), 0.77 (yellow)."""
+
+[curves]
+densitometry = "status_a"
+exposure = "1/500 sec Tungsten plus KODAK Heat Absorbing Glass, No. 2043 (plus Series 1700 Filter)"
+conditions = "Process: ECP-2B; Densitometry: Status A"
+axis = "lux_seconds"
+figure = "p. 5, Sensitometric Curves (F010_0057AC)"
+digitized = "vector"
+
+[mtf]
+figure = "p. 4, Modulation-Transfer Curves (F010_0058AC)"
+digitized = "vector"
+notes = """
+No conditions are printed in or under the figure. Each curve is a
+polyline of 16 chords. The grid is hand drawn: its lines stray up to
+0.9 pt (1.3 % in frequency, 1.1 % in response) from the fitted log
+axes."""
+
+[granularity]
+definition = """
+Diffuse RMS Granularity Curves. Process: ECP-2B; Densitometry: Status A.
+Right axis "GRANULARITY SIGMA D", logarithmic, .001 to .100: "Read the
+number and multiply by 1000 for the rms value." "The emulsion
+granularity of this film is similar to Film 2386 / E / 3386 / E." """
+axis = "lux_seconds"          # "LOG EXPOSURE (lux-seconds)", 0.0 to 3.0
+density_file = "granularity_density.csv"
+figure = "p. 5, Diffuse RMS Granularity Curves (F010_0061AC)"
+digitized = "vector"
+notes = """
+`granularity.csv` holds sigma_D x 1000 (the rms value). The sheet reads
+granularity against density through the density curves drawn in the
+same figure: those are in `granularity_density.csv`
+(log_exposure,r,g,b: Status A density). Their exposure scale is not
+the one of the Sensitometric Curves figure: density 1.0 sits near log H
+1.4 here, near 0.75 there, both labelled lux-seconds.
+The R and G density curves end on one point under stacked labels "G"
+over "R": G is taken as the upper curve, as in the Sensitometric Curves
+figure. The blue granularity curve stops at log H 1.82.
+No measuring aperture is stated. The sigma_D ticks are hand placed
+(.005 to .010 evenly spaced): the axis is the least-squares line
+through all 14 ticks, worst tick 0.038 decades off (9 % in sigma_D)."""
+
+[lad]
+definition = "For print films, the LAD patch is printed to a neutral gray of 1.0 visual density (1.00 Equivalent Neutral Density) on the processed print at the setup lights."
+densitometry = "status_a"
+r = 1.09
+g = 1.06
+b = 1.03
+reference = "KODAK Publication No. H-61, LAD-Laboratory Aim Density"
+
+[printing]
+color_balance = "Color print film is balanced to be printed from a color negative, duplicate negative, or internegative, using either an additive or subtractive printer."
+filtration = "Overall filtration should include a UV-absorbing filter, such as a KODAK WRATTEN Gelatin Filter No. 2B."
+reciprocity = "Exposure times may range from 1/10 of a second to almost 1/3000 of a second, with little or no change in tone scale."
+
+# "Printer Conditions, Pictorial Printing": an example setup
+[printing.additive_example]
+printer = "Bell and Howell Printer, Model 6123"
+lamp = "90 V dc"
+filters = ["KODAK WRATTEN Gelatin Filter No. 2B", "KODAK Heat Absorbing Glass, No. 2043"]
+speed_ft_per_min = 240
+trim = { r = 14, g = 14, b = 11 }
+neutral_density = { r = 0.40, g = 0.50, b = 0.60 }
+tape = { r = 25, g = 25, b = 25 }
