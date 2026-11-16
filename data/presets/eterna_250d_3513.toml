@@ -1,0 +1,9 @@
+name = "Eterna 250D on Eterna-CP 3513DI"
+description = "Fujicolor Eterna 250D negative printed on Eterna-CP 3513DI: the Fuji daylight cinema look"
+
+[film]
+stock = "fuji_eterna_250d_8563"
+format = "super35"
+
+[print]
+stock = "fuji_eterna_cp_3513di"

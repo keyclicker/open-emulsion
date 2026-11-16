@@ -1,0 +1,12 @@
+name = "Portra 400, 6×7, on Endura"
+description = "Portra 400 in medium format: a negative four times the area, grain and softness shrink accordingly"
+
+[film]
+stock = "kodak_portra_400"
+format = "6x7"
+
+[transfer]
+light = "enlarger"
+
+[print]
+stock = "kodak_endura_premier"

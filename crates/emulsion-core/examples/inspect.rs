@@ -2,6 +2,8 @@
 
 use emulsion_core::Library;
 use emulsion_core::emulsion::Emulsion;
+use emulsion_core::plan::grain_of;
+use emulsion_core::stock::Stock;
 
 fn main() {
     let library = Library::Embedded;
@@ -21,6 +23,16 @@ fn main() {
                     curve.lo(),
                     curve.hi(),
                 );
+                let stock = Stock::load(&library, &id).unwrap();
+                if let Ok(Some(grain)) = grain_of(&library, &stock, &emulsion) {
+                    println!(
+                        "    grain: visual rms ×1000 at 0.5 / 1.0 / 1.5: \
+                         {:.2} / {:.2} / {:.2}",
+                        1e3 * grain.visual(0.5),
+                        1e3 * grain.visual(1.0),
+                        1e3 * grain.visual(1.5),
+                    );
+                }
                 if let Some(gray) = emulsion.gray_log_exposure {
                     let amounts = emulsion.develop([gray; 3]);
                     println!(

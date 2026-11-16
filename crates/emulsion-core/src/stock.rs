@@ -110,8 +110,9 @@ pub struct Model {
     /// Stock whose measured granularity curves stand in when the
     /// datasheet gives one number or a Print Grain Index.
     pub grain_donor: Option<String>,
-    /// Factor on the donor's granularity.
-    pub grain_scale: Option<f64>,
+    /// Visual diffuse rms granularity ×1000 at density 1.0 above
+    /// D-min that the donor's curves are scaled to.
+    pub grain_rms: Option<f64>,
 }
 
 /// `stock.toml`: identity and scalars of a stock.

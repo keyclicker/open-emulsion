@@ -1,0 +1,12 @@
+name = "UltraMax 400 on Endura"
+description = "Kodak UltraMax 400 enlarged onto Endura Premier paper"
+
+[film]
+stock = "kodak_ultramax_400"
+format = "135"
+
+[transfer]
+light = "enlarger"
+
+[print]
+stock = "kodak_endura_premier"

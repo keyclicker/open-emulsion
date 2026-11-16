@@ -1,0 +1,12 @@
+name = "Portra 160 on Endura"
+description = "Kodak Portra 160 enlarged onto Endura Premier paper: finer grain, gentler contrast"
+
+[film]
+stock = "kodak_portra_160"
+format = "135"
+
+[transfer]
+light = "enlarger"
+
+[print]
+stock = "kodak_endura_premier"

@@ -1,0 +1,13 @@
+name = "Vision3 500T, scan to scene-linear"
+description = "Vision3 500T scanned in Academy Printing Density and inverted to scene-linear RGB: a flat master for grading, not a look"
+
+[film]
+stock = "kodak_vision3_500t_5219"
+format = "super35"
+
+[transfer]
+kind = "scan"
+scanner = "apd"
+
+[print]
+stock = "none"

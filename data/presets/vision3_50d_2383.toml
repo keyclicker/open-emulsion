@@ -1,0 +1,9 @@
+name = "Vision3 50D on 2383"
+description = "Kodak Vision3 50D, the finest-grained camera negative, printed on Vision 2383"
+
+[film]
+stock = "kodak_vision3_50d_5203"
+format = "super35"
+
+[print]
+stock = "kodak_vision_2383"

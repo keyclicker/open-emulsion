@@ -1,0 +1,10 @@
+name = "Vision3 500T, no antihalation"
+description = "Vision3 500T exposed with its antihalation backing removed: red halos around every light, printed on 2383"
+
+[film]
+stock = "kodak_vision3_500t_5219"
+format = "135"
+antihalation = "none"
+
+[print]
+stock = "kodak_vision_2383"

@@ -1,0 +1,9 @@
+name = "Vision3 500T on 2383"
+description = "Kodak Vision3 500T negative printed on Vision 2383, xenon projection: the tungsten cinema look"
+
+[film]
+stock = "kodak_vision3_500t_5219"
+format = "super35"
+
+[print]
+stock = "kodak_vision_2383"

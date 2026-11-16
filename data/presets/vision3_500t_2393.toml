@@ -1,0 +1,9 @@
+name = "Vision3 500T on 2393"
+description = "Kodak Vision3 500T on Vision Premier 2393: deeper blacks and more saturation than 2383"
+
+[film]
+stock = "kodak_vision3_500t_5219"
+format = "super35"
+
+[print]
+stock = "kodak_vision_premier_2393"

@@ -1,0 +1,12 @@
+name = "Gold 200 on Endura"
+description = "Kodak Gold 200 enlarged onto Endura Premier paper: the consumer drugstore print"
+
+[film]
+stock = "kodak_gold_200"
+format = "135"
+
+[transfer]
+light = "enlarger"
+
+[print]
+stock = "kodak_endura_premier"

@@ -1,0 +1,9 @@
+name = "Eterna Vivid 500T on Eterna-CP 3523XD"
+description = "Fuji's high-saturation negative on its high-contrast print film"
+
+[film]
+stock = "fuji_eterna_vivid_500t_8547"
+format = "super35"
+
+[print]
+stock = "fuji_eterna_cp_3523xd"

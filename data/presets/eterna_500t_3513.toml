@@ -1,0 +1,9 @@
+name = "Eterna 500T on Eterna-CP 3513DI"
+description = "Fujicolor Eterna 500T negative printed on Fuji's own Eterna-CP 3513DI: the Fuji tungsten cinema look"
+
+[film]
+stock = "fuji_eterna_500t_8573"
+format = "super35"
+
+[print]
+stock = "fuji_eterna_cp_3513di"

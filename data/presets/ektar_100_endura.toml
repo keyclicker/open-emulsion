@@ -1,0 +1,12 @@
+name = "Ektar 100 on Endura"
+description = "Kodak Ektar 100 enlarged onto Endura Premier paper: fine grain, high saturation"
+
+[film]
+stock = "kodak_ektar_100"
+format = "135"
+
+[transfer]
+light = "enlarger"
+
+[print]
+stock = "kodak_endura_premier"

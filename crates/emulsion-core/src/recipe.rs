@@ -50,6 +50,13 @@ pub struct FilmSettings {
     /// film under `"d55"` gives the blue cast it gives in life.
     #[serde(default = "default_light")]
     pub light: String,
+    /// Filters on the lens, `+`-separated: Kodak Wratten numbers
+    /// (`"85"`, `"85b"`, `"80a"`, `"81ef"`, `"2b"`), colour
+    /// compensating filters (`"cc20m"`), or `"none"`. Exposure is
+    /// metered through them. Tungsten film in daylight: light
+    /// `"d55"`, filter `"85"`.
+    #[serde(default = "default_filter")]
+    pub filter: String,
     /// Grain amount: 0 off, 1 as published.
     #[serde(default = "one")]
     pub grain: f64,
@@ -158,6 +165,10 @@ fn default_interimage() -> f64 {
     2.0 / 3.0
 }
 
+fn default_filter() -> String {
+    "none".into()
+}
+
 fn default_antihalation() -> String {
     "stock".into()
 }
@@ -237,6 +248,7 @@ impl Recipe {
                 format: default_format(),
                 exposure: 0.0,
                 light: default_light(),
+                filter: default_filter(),
                 grain: 1.0,
                 seed: 0,
                 halation: 1.0,

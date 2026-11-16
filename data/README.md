@@ -7,12 +7,14 @@ measurement) named next to the data.
 ```
 data/
   stocks/<id>/        one film or paper
-    stock.toml        metadata, scalars, provenance
+    stock.toml        metadata, scalars, provenance: the datasheet
+    model.toml        modelling choices: not the datasheet (optional)
     sensitivity.csv   spectral sensitivity
     dye_density.csv   spectral dye density
     curves.csv        characteristic (H&D) curves
     mtf.csv           modulation transfer        (optional)
     granularity.csv   rms granularity curves     (optional)
+    granularity_density.csv   density curves drawn with them (optional)
   reference/          standards, illuminants, filters, devices
     index.toml        one [[dataset]] per CSV
     *.csv
@@ -51,6 +53,15 @@ data/
 `r,g,b` always mean the red-, green- and blue-sensitive records
 (cyan, magenta, yellow dye). A column the datasheet doesn't plot is
 left out (`dmin`, `midscale`).
+
+- A gap inside a sensitivity column is a curve leaving the plot and
+  coming back (a UV branch): the loader reads each run as its own
+  branch and lets it fall away past its ends.
+- `granularity_density.csv` (`log_exposure,r,g,b`) holds the density
+  curves cine sheets draw in the granularity figure. That figure has
+  its own relative exposure axis; these curves tie it to density.
+- Curves drawn apart "to avoid overlapping" (Fuji print films) stay
+  as drawn; `[curves].plotted_offset = { r, g, b }` says by how much.
 
 ## `stock.toml`
 
@@ -114,6 +125,30 @@ definition = "..."            # measurement conditions, as published
   `missing = ["mtf", ...]` at top level.
 - Statements copied from the datasheet (definitions, conditions) are
   quoted as written.
+
+## `model.toml`
+
+What the datasheet does not say and the model needs. Written by
+`tools/model/generate.py`, one rule per gap, the same for every
+stock; each file says which rule filled what.
+
+```toml
+dye_donor = "kodak_vision3_250d_5207"   # per-dye spectra to borrow
+mtf_donor = "kodak_portra_400"          # MTF to borrow
+antihalation = "dye_layer"              # remjet | dye_layer | none
+grain_donor = "kodak_vision3_250d_5207" # granularity curves to borrow
+grain_rms = 8.6                         # ...scaled to this visual rms
+```
+
+`stock.toml` stays a transcript of the publication. A value in
+`model.toml` is an assumption; `docs/papers` argues each one.
+
+## `presets/<name>.toml`
+
+A look: a film, how it is printed or scanned, how it is viewed. Every
+field but `name` and `film.stock` has a default. `emulsion show
+<name>` prints one with all fields; `crates/emulsion-core/src/recipe.rs`
+documents them.
 
 ## `reference/index.toml`
 

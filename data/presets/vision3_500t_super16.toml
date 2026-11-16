@@ -1,0 +1,9 @@
+name = "Vision3 500T, Super 16"
+description = "Vision3 500T on the small Super 16 frame: the same film, four times the grain and softness"
+
+[film]
+stock = "kodak_vision3_500t_5219"
+format = "super16"
+
+[print]
+stock = "kodak_vision_2383"

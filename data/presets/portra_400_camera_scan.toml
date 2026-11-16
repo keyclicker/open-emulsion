@@ -1,0 +1,14 @@
+name = "Portra 400, camera scan"
+description = "Portra 400 photographed on a white LED light table with a digital camera, printed digitally on Endura: broad bands mix the dyes and mute the colours"
+
+[film]
+stock = "kodak_portra_400"
+format = "135"
+
+[transfer]
+kind = "scan"
+scanner = "camera:nikon_d850:led_b3"
+light = "enlarger"
+
+[print]
+stock = "kodak_endura_premier"

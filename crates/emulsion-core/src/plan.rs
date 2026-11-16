@@ -273,13 +273,24 @@ fn exposure_table(
     let adapt = adaptation(input.white, upsampler.white());
     let input_to_xyz = matrix(&mul_mat(&adapt, &input.to_xyz));
 
-    // The light on the scene, lens included, a white at Y = 1
-    let scene_light = match recipe.film.light.as_str() {
-        "balanced" => film.reference_light,
-        other => {
-            let light = Illuminant::parse(other).spectrum(library)?;
-            let through_lens = light * lens_transmittance(library)?;
-            through_lens * (1.0 / observer.cmf[1].dot(&through_lens))
+    // The light on the film: scene light through filters and lens,
+    // metered so that a white is Y = 1
+    let filtered = recipe.film.filter != "none";
+    let scene_light = match (recipe.film.light.as_str(), filtered) {
+        ("balanced", false) => film.reference_light,
+        (name, _) => {
+            let illuminant = match name {
+                "balanced" => film.illuminant.clone(),
+                other => Illuminant::parse(other),
+            };
+
+            let mut light =
+                illuminant.spectrum(library)? * lens_transmittance(library)?;
+            for filter in recipe.film.filter.split('+').filter(|f| *f != "none") {
+                light = light * filter_transmittance(library, filter.trim())?;
+            }
+
+            light * (1.0 / observer.cmf[1].dot(&light))
         }
     };
 
@@ -292,12 +303,39 @@ fn exposure_table(
     Ok((input_to_xyz, table))
 }
 
+/// Transmittance of a lens filter by its recipe name.
+///
+/// Looks through `reference/filter_*.csv` (spectral densities) for a
+/// column `<name>` or `w<name>`, then for a single-filter file
+/// `filter_wratten_<name>.csv`.
+fn filter_transmittance(library: &Library, name: &str) -> Result<Spectrum, Error> {
+    let density = library
+        .list("reference")
+        .into_iter()
+        .filter(|file| file.starts_with("filter_"))
+        .find_map(|file| {
+            let table = library.reference(&format!("{file}.csv")).ok()?;
+            let single = file == format!("filter_wratten_{name}");
+
+            [name.to_owned(), format!("w{name}")]
+                .iter()
+                .find_map(|column| table.curve(column).ok())
+                .or_else(|| single.then(|| table.curve("density").ok()).flatten())
+        })
+        .ok_or_else(|| Error::Unknown {
+            kind: "filter",
+            name: name.to_owned(),
+        })?;
+
+    Ok(density.spectrum(Edge::Hold).transmittance())
+}
+
 // ---------------------------------------------------------------------
 // Optics
 // ---------------------------------------------------------------------
 
 /// A stock's fitted sharpness: from its own MTF, or its donor's.
-fn sharpness_of(
+pub fn sharpness_of(
     library: &Library,
     stock: &Stock,
 ) -> Result<Option<[Sharpness; 3]>, Error> {
@@ -510,7 +548,7 @@ fn grain_plan(
 
 /// A stock's granularity: measured curves, a donor's curves scaled,
 /// or the one published number.
-fn grain_of(
+pub fn grain_of(
     library: &Library,
     stock: &Stock,
     film: &Emulsion,
@@ -527,7 +565,12 @@ fn grain_of(
         let donor_film = Emulsion::build(library, &donor)?;
 
         let grain = measured_grain(&donor, &donor_film, rms);
-        return Ok(Some(grain.scaled(stock.model.grain_scale.unwrap_or(1.0))));
+        let scale = stock
+            .model
+            .grain_rms
+            .map_or(1.0, |target| target * 1e-3 / grain.visual(1.0));
+
+        return Ok(Some(grain.scaled(scale)));
     }
 
     Ok(stock.meta.granularity.rms.map(Grain::from_rms))

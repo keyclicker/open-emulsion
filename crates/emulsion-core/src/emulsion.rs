@@ -46,7 +46,10 @@ pub fn lens_transmittance(library: &Library) -> Result<Spectrum, Error> {
 pub struct Emulsion {
     /// The published identity and scalars.
     pub meta: StockMeta,
-    /// The light the material is balanced for, at Y = 1.
+    /// The illuminant the material is balanced for.
+    pub illuminant: Illuminant,
+    /// That illuminant as the material meets it (camera films: through
+    /// the standard lens), at Y = 1.
     pub reference_light: Spectrum,
     /// Linear spectral sensitivity of the r, g, b records, scaled so
     /// that `reference_light` gives exposure 1 in each.
@@ -84,7 +87,9 @@ impl Emulsion {
         // Sensitivities, balanced under the reference light
         // ------------------------------------------------------------
 
-        let reference_light = reference_light(library, meta, &observer)?;
+        let illuminant = reference_illuminant(meta);
+        let reference_light =
+            reference_light(library, meta, &illuminant, &observer)?;
         let sensitivity = stock.sensitivity.each_ref().map(|branches| {
             // Each plotted branch keeps falling past its ends
             let linear = branches.iter().fold(Spectrum::ZERO, |sum, branch| {
@@ -121,6 +126,7 @@ impl Emulsion {
         Ok(Self {
             gray_log_exposure: gray_log_exposure(stock),
             meta: meta.clone(),
+            illuminant,
             reference_light,
             sensitivity,
             dmin,
@@ -168,20 +174,24 @@ impl Emulsion {
 // Reference light
 // ---------------------------------------------------------------------
 
-/// The illuminant a stock's sensitometry assumes, scaled to Y = 1.
-fn reference_light(
-    library: &Library,
-    meta: &StockMeta,
-    observer: &Observer,
-) -> Result<Spectrum, Error> {
-    let illuminant = match (meta.kind, meta.balance) {
+/// The illuminant a stock's sensitometry assumes.
+fn reference_illuminant(meta: &StockMeta) -> Illuminant {
+    match (meta.kind, meta.balance) {
         (Kind::Negative, Some(Balance::Tungsten)) => Illuminant::Planck(3200.0),
         (Kind::Negative, _) => Illuminant::parse("d55"),
 
         // Printers and enlargers burn tungsten-halogen lamps
         _ => Illuminant::Planck(3200.0),
-    };
+    }
+}
 
+/// The reference illuminant as the material meets it, at Y = 1.
+fn reference_light(
+    library: &Library,
+    meta: &StockMeta,
+    illuminant: &Illuminant,
+    observer: &Observer,
+) -> Result<Spectrum, Error> {
     let mut light = illuminant.spectrum(library)?;
     if meta.kind == Kind::Negative {
         light = light * lens_transmittance(library)?;

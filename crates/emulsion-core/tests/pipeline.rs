@@ -198,3 +198,41 @@ fn rem_jet_removes_halation_and_its_absence_adds_it() {
     let bare = halation("none").unwrap();
     assert!(bare > 5.0 * dyed, "{bare} vs {dyed}");
 }
+
+#[test]
+fn every_preset_resolves() {
+    let library = Library::Embedded;
+    let space = RgbSpace::parse("srgb").unwrap();
+
+    let names = library.list("presets");
+    assert!(names.len() >= 10);
+
+    for name in names {
+        let recipe = Recipe::preset(&library, &name)
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        Plan::new(&library, &recipe, &space, &space, 64, 48)
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+    }
+}
+
+#[test]
+fn an_85_filter_brings_tungsten_film_back_to_neutral_in_daylight() {
+    // Blue-to-red exposure ratio of a gray, per setup
+    let cast = |light: &str, filter: &str| {
+        let mut recipe = clean(FILM, PRINT);
+        recipe.film.light = light.into();
+        recipe.film.filter = filter.into();
+
+        let exposure = render::expose(&plan(&recipe), &Image::new(4, 4, [0.18; 3]));
+        exposure.pixels[0][2] / exposure.pixels[0][0]
+    };
+
+    let balanced = cast("balanced", "none");
+    let daylight = cast("d55", "none");
+    let corrected = cast("d55", "85");
+
+    // Daylight on tungsten film is very blue; the 85 undoes most of it
+    assert!((balanced - 1.0).abs() < 2e-3);
+    assert!(daylight > 2.0, "{daylight}");
+    assert!((corrected - 1.0).abs() < 0.25, "{corrected}");
+}
