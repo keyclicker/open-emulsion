@@ -1,0 +1,54 @@
+id = "kodak_endura_premier"
+name = "Kodak Professional Endura Premier Paper"
+manufacturer = "kodak"
+kind = "paper"
+process = "RA-4"
+missing = ["mtf", "granularity", "base.thickness_um", "dye_density.dmin", "dye_density.midscale"]
+
+[base]
+material = "rc_paper"         # "fast, resin-coated multilayer paper"
+surfaces = ["E (fine-grained, lustre)", "F (glossy)", "N (smooth matt)", "Y (silk)"]
+
+[source]
+publication = "E-4070"
+title = "KODAK PROFESSIONAL ENDURA Premier Paper"
+date = "2017-12"
+url = "https://imaging.kodakalaris.com/sites/default/files/files/products/e4070.pdf"
+sha256 = "94ead00f26a4bbf8ce1a991ff73add049514e38f32d6e88aa7a8a1e3e2d7982e"
+retrieved = "2026-11-16"
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Effective Exposure: 0.5 sec; Process: RA-4"
+figure = "p. 4, Spectral-Sensitivity Curves"
+digitized = "vector"
+notes = "r = cyan-forming, g = magenta-forming, b = yellow-forming layer. The density of the definition is not stated."
+
+[dye_density]
+normalization = "not stated; each dye peaks at 1.0"
+mode = "not stated"           # axis reads "DIFFUSE SPECTRAL DENSITY"
+conditions = "Process: RA-4"
+figure = "p. 5, Spectral-Dye-Density Curves"
+digitized = "vector"
+notes = "Three image dyes only; no D-min (paper base) or neutral curve."
+
+[curves]
+densitometry = "status_a"
+mode = "reflection"
+exposure = "0.5 second"       # light source not stated
+process = "RA-4 95 F (35 C), 45 sec"
+axis = "lux_seconds"          # absolute: "LOG EXPOSURE (lux-seconds)"
+figure = "p. 4, Characteristic Curves"
+digitized = "vector"
+notes = "One set of curves; the sheet gives no separate digital-exposure curves. The plotted lines stop at log H = -0.15."
+
+[printing]
+# "White-Light Exposure Method", p. 2
+starting_filter_pack = "40M + 50Y"
+# "Tricolor Exposure Method", p. 2: KODAK WRATTEN Gelatin Filters
+# No. 25, 99, 47B; "Times for an Aperture Setting of f/8 (8x
+# Enlargement of a KODAK PROFESSIONAL PORTRA Film Negative)", Photo
+# Enlarger Lamp No. 212 or No. 302
+tricolor_exposure_s = { red = 2.4, green = 3.3, blue = 4.9 }
+light_source = "tungsten or tungsten-halogen light sources or photo enlarger lamps"
+calibration = "CIS-289, Calibration Routines for KODAK PROFESSIONAL ENDURA Premier Paper (digital printers)"

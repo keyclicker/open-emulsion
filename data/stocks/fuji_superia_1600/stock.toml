@@ -1,0 +1,94 @@
+id = "fuji_superia_1600"
+name = "Fujicolor Superia 1600"
+manufacturer = "fuji"
+kind = "negative"
+process = "C-41"              # "Fujifilm Processes CN-16, CN-16Q, CN-16FA, CN-16L, CN-16S or Process C-41"
+balance = "daylight"
+speed = 1600                   # ISO 1600/33°; tungsten 3200 K with LBB-12 (or Wratten 80A): ISO 400/27°
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow", "base.material", "base.thickness_um"]
+
+[base]
+antihalation = "dye_layer"    # "Antihalation Layer" between base and emulsion
+                              # (Film Structure, p. 5); its composition is not stated
+
+[source]
+publication = "AF3-145E"
+title = "FUJIFILM DATA SHEET, FUJICOLOR SUPERIA 1600"
+date = "2003-02"              # "Ref. No. AF3-145E (EIGI-03.2-HB 5-1)"
+url = "https://juneleung.github.io/filmdoc/fuji/superia_1600_datasheet.pdf"
+sha256 = "6e6c2a58092b7fbed63161f9f9e89a046d5235febd4cf4b48aeb5ba00f70646c"
+retrieved = "2026-11-16"
+notes = """
+Fujifilm's data sheet under its fujifilm.com file name, downloaded \
+from a third-party mirror: fujifilm.com no longer serves it and \
+web.archive.org was unreachable on the retrieval date. The base material and thickness could not be read from the \
+text of this copy."""
+
+[layers]
+# Film Structure, p. 5, top to bottom, with the image each forms
+structure = [
+    "Protective Layer",
+    "Blue Sensitive Layer Containing Colorless Yellow Coupler: Yellow Negative Image",
+    "Yellow Filter Layer",
+    "Green Sensitive Layer Containing Yellow Colored Magenta Coupler: Magenta Negative Image and Yellow Colored Residual Coupler",
+    "Cyan Sensitive Layer: Light Magenta Image",
+    "Interlayer",
+    "Red Sensitive Layer Containing Red Colored Cyan Coupler: Cyan Negative Image and Red Colored Residual Coupler",
+    "Interlayer",
+    "Antihalation Layer",
+    "Film Base",
+]
+
+[sensitivity]
+definition = "Sensitivity equals the reciprocal of the exposure (J/cm2) required to produce a specified density."
+conditions = "Process: CN-16; Densitometry: Status M; Density: 1.0 above D-min."
+figure = "p. 6, 18. Spectral Sensitivity Curves"
+digitized = "vector"
+notes = """
+The axis is "Relative Sensitivity (log)" with no numbers: only a 1.0 \
+interval is marked. The CSV puts 0.0 on the lower line of that mark \
+and 1.0 on the upper line, so only differences are meaningful. \
+Column `c4` is the dashed "Cyan Sesitive Layer" [sic] curve, the fourth \
+colour-sensitive layer; it is not an image-forming record of its own \
+(see [layers]). The curves are printed in colour, which fixes their \
+identity."""
+
+[dye_density]
+normalization = "Typical densities for a mid-scale neutral subject and for D-mini."
+figure = "p. 6, 20. Spectral Dye Density Curves"
+digitized = "vector"
+notes = """
+Only "Minimum Density" and "Mid-scale Density" are published; no \
+per-dye curves."""
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight, 1/125 sec."
+process = "CN-16"
+axis = "lux_seconds"          # "Exposure [log H (lux-seconds)]"
+figure = "p. 6, 17. Characteristic Curves"
+digitized = "vector"
+notes = """
+The curves are printed in colour. No normal-exposure point is \
+marked."""
+
+[mtf]
+conditions = "Exposure: Daylight; Process: CN-16X"
+figure = "p. 6, 19. MTF Curve"
+digitized = "vector"
+notes = """
+One curve, colour not stated, 3 to 98 cycles/mm. It is plotted \
+above 100 % at low frequencies (113 % at 3 cycles/mm), as printed. \
+Ticks sit up to 0.019 decade off a log scale (least-squares axes \
+through all printed ticks)."""
+
+[granularity]
+rms = 7                       # "Diffuse RMS Granularity Value ..... 7"
+definition = """
+Micro-densitometer Measurement Aperture: 48 µm in diameter. \
+Magnification: 12 x. Sample Density: 1.0 above minimum density"""
+
+[resolving_power]
+# lines/mm, p. 5
+low_contrast = 50             # "Chart Contrast 1.6:1"
+high_contrast = 125           # "Chart Contrast 1000:1"

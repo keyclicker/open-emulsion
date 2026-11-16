@@ -1,0 +1,109 @@
+id = "fuji_c200"
+name = "Fujicolor C200"
+manufacturer = "fuji"
+kind = "negative"
+process = "C-41"              # "Fujifilm Processes CN-16, CN-16Q, CN-16FA, CN-16L, CN-16S or Process C-41"
+balance = "daylight"
+speed = 200                   # ISO 200/24°; tungsten 3200 K with Wratten 80A: ISO 50/18
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow"]
+
+[base]
+material = "acetate"          # "Cellulose Triacetate"
+thickness_um = 122            # 135
+antihalation = "dye_layer"    # "Antihalation Layer" between base and emulsion
+                              # (Film Structure, p. 5); its composition is not stated
+
+[source]
+publication = "AF3-0249E"
+title = "FUJIFILM PRODUCT INFORMATION BULLETIN, FUJICOLOR C200"
+date = "2017-05"              # "Ref.No. AF3-0249E (17.05-BX)"
+url = "https://asset.fujifilm.com/www/za/files/2019-09/cce1e1943550fc3e76c22411066f0100/films_c200_datasheet_01.pdf"
+sha256 = "fe9a94fb0adc8817e77156517ab8cfe60fe7ce1f6275cc223686db664d6f2629"
+retrieved = "2026-11-16"
+notes = """
+The same file is served on all 34 regional fujifilm.com support pages \
+that list it; no revision with vector figures was found. FUJIFILM 200 \
+Color Negative Film (AF3-0261E, 2022) is a different product and is \
+not used here. The sheet follows the SUPERIA X-TRA 400 [CH] bulletin \
+AF3-0217E closely: same rms granularity and resolving power, and the \
+spectral sensitivity, spectral dye density and MTF figures are the \
+same curves (see the notes of each figure). Only the characteristic \
+curves are C200's own."""
+
+[layers]
+# Film Structure, p. 5, top to bottom, with the image each forms
+structure = [
+    "Protective Layer",
+    "Blue Sensitive Layer Containing Colorless Yellow Coupler: Yellow Negative Image",
+    "Yellow Filter Layer",
+    "Green Sensitive Layer Containing Yellow Colored Magenta Coupler: Magenta Negative Image and Yellow Colored Residual Coupler",
+    "Interlayer",
+    "Red Sensitive Layer Containing Red Colored Cyan Coupler: Cyan Negative Image and Red Colored Residual Coupler",
+    "Interlayer",
+    "Antihalation Layer",
+    "Film Base",
+]
+
+[sensitivity]
+definition = "Sensitivity equals the reciprocal of the exposure (J/cm2) required to produce a specified density."
+conditions = "Process: CN-16; Densitometry: Status M; Density: 1.0 above D-min."
+figure = "p. 6, 19. Spectral Sensitivity Curves"
+digitized = "raster"
+notes = """
+600 dpi black-and-white bitmap; curve centre lines followed along \
+their 8-10 px strokes, bridged with a chord where two curves cross \
+(near 495 and 581 nm). The axis is "Relative Sensitivity (log)" with \
+no numbers: only a 1.0 interval is marked. The CSV puts 0.0 on the \
+lower line of that mark and 1.0 on the upper line, so only differences \
+are meaningful. The blue curve starts on the 400 nm grid line. The \
+three curves are those of the SUPERIA X-TRA 400 [CH] sheet AF3-0217E: \
+the two digitizations differ by 0.011 (median), more only on the \
+steep flanks."""
+
+[dye_density]
+normalization = "Typical densities for a mid-scale neutral subject and for D-mini."
+figure = "p. 6, 21. Spectral Dye Density Curves"
+digitized = "raster"
+notes = """
+600 dpi black-and-white bitmap. Only "Minimum Density" and "Mid-scale \
+Density" are published; no per-dye curves. Both curves are those of \
+the SUPERIA X-TRA 400 [CH] sheet AF3-0217E (median difference of the \
+two digitizations 0.008 D, largest 0.043 D), although the \
+characteristic curves of the two films differ."""
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight, 1/125 sec."
+process = "CN-16"
+axis = "lux_seconds"          # "Exposure [log H (lux-seconds)]"
+figure = "p. 6, 18. Characteristic Curves"
+digitized = "raster"
+notes = """
+600 dpi black-and-white bitmap; grid lines are 3 px wide and sit up to \
+0.009 log H / 0.009 D off a regular scale (least-squares axes through \
+all printed ticks). No normal-exposure point is marked."""
+
+[mtf]
+conditions = "Exposure: Daylight; Process: CN-16"
+figure = "p. 6, 20. MTF Curve"
+digitized = "raster"
+notes = """
+600 dpi black-and-white bitmap. One curve, colour not stated. It is \
+plotted above 100 % at low frequencies (117 % at 3 cycles/mm), as \
+printed. Ticks sit up to 0.015 decade off a log scale on both axes \
+(least-squares axes through all printed ticks). The curve is that of \
+the SUPERIA X-TRA 400 [CH] sheet AF3-0217E (the two digitizations \
+differ by at most 0.23 %)."""
+
+[granularity]
+rms = 4                       # "Diffuse RMS Granularity Value: 4"
+definition = """
+Micro-densitometer Measurement Aperture: 48 µm in diameter. \
+Sample Density: 1.0 above minimum density. \
+Based on Fujifilm measurements. Due to difference in measurement \
+conditions, comparison with color reversal film is not possible."""
+
+[resolving_power]
+# lines/mm, p. 5
+low_contrast = 50             # "Test-Object Contrast: 1.6:1"
+high_contrast = 125           # "Test-Object Contrast: 1000:1"

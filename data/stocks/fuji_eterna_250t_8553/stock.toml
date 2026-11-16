@@ -1,0 +1,112 @@
+id = "fuji_eterna_250t_8553"
+name = "Fujicolor Negative Film ETERNA 250 (35 mm Type 8553, 16 mm Type 8653)"
+manufacturer = "fuji"
+kind = "negative"
+process = "ECN-2"             # assumption: the sources used do not name the process for this film
+                              # ("Specified standard conditions"); Fujifilm states ECN-2 for
+                              # its other colour negative films of the period (e.g. KB-0507ER)
+balance = "tungsten"          # "color balanced for tungsten light (3200K)"
+speed = 250                   # EI 250 tungsten; daylight 160 with Kodak No. 85
+missing = [
+    "dye_density.cyan", "dye_density.magenta", "dye_density.yellow",
+    "base.material", "base.thickness_um", "base.antihalation",
+]
+
+[source]
+publication = "KB-1101E"
+title = "FUJIFILM MOTION PICTURE FILM MANUAL"
+date = "2011-02"              # "Ref. No.KB-1101E(SK·11·02·F1079) Printed in Japan © 2011 FUJIFILM Corporation"
+url = "https://bioskoplab.wordpress.com/wp-content/uploads/2011/10/fujifilm_motion_picture_film_manual.pdf"
+sha256 = "ea0e62f1c1674b77ee637142433f33c32b3af218c9c80e1155e06881856fca57"
+retrieved = "2026-11-16"
+notes = """
+Fujifilm's last film manual, downloaded from a third-party mirror \
+(fujifilm.com no longer serves it; web.archive.org was unreachable on \
+the retrieval date). For ETERNA 250 (pp. 14-17) it gives exposure \
+index, colour balance and the characteristic curves only. The other \
+figures come from the 2005 curve sheet named in their tables, which \
+predates the final film: see their notes."""
+
+[sensitivity]
+definition = "Sensitivity: Reciprocal of Exposure (ergs/cm2) Required to Produce Specified Density"
+conditions = "Processing: Specified Standardized Conditions; Densitometry: Arbitrary Three Color Densities; Density: 0.40 above Minimum Density"
+figure = "Spectral sensitivity curves"
+digitized = "vector"
+source = { publication = "Fujicolor Negative Film ETERNA 250, curve sheet (ETERNA250_curve.pdf)", date = "2005-08", url = "https://cinematography.net/Files-2/ETERNA250_curve.pdf", sha256 = "36be22b76a9b82290320c4def871a500ffdd8c396b012ae7cb48636e15e75941" }
+notes = """
+The axis is "Relative Spectral Sensitivity (log)", numbered 0.0 to \
+3.0; values are as printed. The 2005 sheet is older than the film as described in the 2011 \
+manual: its own characteristic curves (blue D-min 0.83, against log H \
+in lux-seconds) do not match the manual's (blue D-min 0.68; rms \
+difference 0.065 D at the best alignment). The same happened to \
+ETERNA 250D, whose 2007 brochure replaced all four figures of its \
+2005 sheet. No later publication of this figure was found, so treat \
+it as provisional."""
+
+[dye_density]
+normalization = "Typical Densities for a Mid-scale Neutral Subject; Minimum Densities"
+figure = "Spectral density curves"
+digitized = "vector"
+source = { publication = "Fujicolor Negative Film ETERNA 250, curve sheet (ETERNA250_curve.pdf)", date = "2005-08", url = "https://cinematography.net/Files-2/ETERNA250_curve.pdf", sha256 = "36be22b76a9b82290320c4def871a500ffdd8c396b012ae7cb48636e15e75941" }
+notes = """
+Only the mid-scale neutral and the minimum densities are published; no \
+per-dye curves. The 2005 sheet is older than the film as described in the 2011 \
+manual: its own characteristic curves (blue D-min 0.83, against log H \
+in lux-seconds) do not match the manual's (blue D-min 0.68; rms \
+difference 0.065 D at the best alignment). The same happened to \
+ETERNA 250D, whose 2007 brochure replaced all four figures of its \
+2005 sheet. No later publication of this figure was found, so treat \
+it as provisional."""
+
+[curves]
+densitometry = "status_m"     # "Three color densities (status M)"
+exposure = "3200K light source for 1/50 second with Fuji Filter SC-41"
+process = "Specified standard conditions"
+axis = "relative"             # printed axis: "Camera stop", -6.0 to 6.0
+gray_log_exposure = 0.0       # camera stop 0.0
+figure = "p. 17 (PDF page 10), Characteristic curves"
+digitized = "vector"
+notes = """
+The exposure axis is printed in camera stops. `log_exposure` is \
+stops x log10(2), with 0 at camera stop 0.0; no lux-second scale is \
+given. The manual does not define camera stop 0.0; it is recorded as \
+the normal-exposure point."""
+
+[mtf]
+definition = """
+Contrast transfer function: "Spatial frequency attenuation \
+characteristic of amplitude relative to rectangular wave chart. \
+(Presented data is normalized with the amplitude of a zero \
+frequency.)" """
+conditions = "Processing: Specified Standardized Conditions; Density: 1.1 (Visual Diffuse Density)"
+figure = "Contrast transfer function"
+digitized = "vector"
+source = { publication = "Fujicolor Negative Film ETERNA 250, curve sheet (ETERNA250_curve.pdf)", date = "2005-08", url = "https://cinematography.net/Files-2/ETERNA250_curve.pdf", sha256 = "36be22b76a9b82290320c4def871a500ffdd8c396b012ae7cb48636e15e75941" }
+notes = """
+This is a square-wave response (CTF), not a sine-wave MTF. One curve, \
+colour not stated, 2 to 50 cycles/mm. The figure prints response as a \
+fraction (1.0, 0.5, 0.1); the CSV is in percent. Response grid lines \
+sit up to 0.011 decade off a log scale (least-squares axis through \
+all ten), which puts the plateau at 102 %. The 2005 sheet is older than the film as described in the 2011 \
+manual: its own characteristic curves (blue D-min 0.83, against log H \
+in lux-seconds) do not match the manual's (blue D-min 0.68; rms \
+difference 0.065 D at the best alignment). The same happened to \
+ETERNA 250D, whose 2007 brochure replaced all four figures of its \
+2005 sheet. No later publication of this figure was found, so treat \
+it as provisional."""
+
+[granularity]
+rms = 3.5
+definition = """
+1000 times the data obtained from the measurement taken at a visual \
+diffuse density 1.0 above the minimum density; a 48µm diameter \
+aperture used"""
+source = { publication = "Fujicolor Negative Film ETERNA 250, curve sheet (ETERNA250_curve.pdf)", date = "2005-08", url = "https://cinematography.net/Files-2/ETERNA250_curve.pdf", sha256 = "36be22b76a9b82290320c4def871a500ffdd8c396b012ae7cb48636e15e75941" }
+notes = """
+The 2005 sheet is older than the film as described in the 2011 \
+manual: its own characteristic curves (blue D-min 0.83, against log H \
+in lux-seconds) do not match the manual's (blue D-min 0.68; rms \
+difference 0.065 D at the best alignment). The same happened to \
+ETERNA 250D, whose 2007 brochure replaced all four figures of its \
+2005 sheet. No later publication of this figure was found, so treat \
+it as provisional."""

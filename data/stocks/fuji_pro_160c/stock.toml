@@ -1,0 +1,100 @@
+id = "fuji_pro_160c"
+name = "Fujicolor Pro 160C Professional"
+manufacturer = "fuji"
+kind = "negative"
+process = "C-41"              # "Process C-41 or its equivalent, as well as Fujifilm Process CN-16"
+balance = "daylight"
+speed = 160                   # ISO 160/23°; tungsten 3200 K with Wratten 80A: 50/18°
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow"]
+
+[base]
+material = "acetate"          # "Cellulose Triacetate"
+thickness_um = 122            # 135; 120 and 220: 98; sheets: polyester, 175
+antihalation = "dye_layer"    # "Antihalation Layer" between base and emulsion
+                              # (Film Structure, p. 7); its composition is not stated
+
+[source]
+publication = "AF3-175E"
+title = "FUJIFILM PRODUCT INFORMATION BULLETIN, FUJICOLOR PRO 160C PROFESSIONAL"
+date = "2005-01"              # "Ref. No. AF3-175E (EIGI-05.1-FG(HB) 8-1)"
+url = "https://juneleung.github.io/filmdoc/fuji/pro_160c_datasheet.pdf"
+sha256 = "885baa2dece1ffde96f19b1b275288d828eaa0f762130878632e207d4afba393"
+retrieved = "2026-11-16"
+notes = """
+Fujifilm's data sheet under its fujifilm.com file name, downloaded \
+from a third-party mirror: fujifilm.com no longer serves it and \
+web.archive.org was unreachable on the retrieval date. Fujifilm Japan still serves the Japanese sheet for the \
+same film under its domestic name, フジカラー PRO 160 NC (163AR113A, \
+2005-05, \
+https://asset.fujifilm.com/www/jp/files/2024-04/580aa23b1083768640aa3885942918dc/datasheet_pro160nc_01.pdf); \
+it was not compared with this one."""
+
+[layers]
+# Film Structure, p. 7, top to bottom, with the image each forms
+structure = [
+    "Protective Layer",
+    "Blue Sensitive Layer Containing Colorless Yellow Coupler: Yellow Negative Image",
+    "Yellow Filter Layer",
+    "Green Sensitive Layer Containing Yellow Colored Magenta Coupler: Magenta Negative Image and Yellow Colored Residual Coupler",
+    "Fourth Color-sensitive Layer: Light Magenta Image",
+    "Interlayer",
+    "Red Sensitive Layer Containing Red Colored Cyan Coupler: Cyan Negative Image and Red Colored Residual Coupler",
+    "Interlayer",
+    "Antihalation Layer",
+    "Film Base",
+]
+
+[sensitivity]
+definition = "Sensitivity equals the reciprocal of the exposure (J/cm2) required to produce a specified density."
+conditions = "Process: C-41; Densitometry: Status M; Density: 1.0 above D-min."
+figure = "p. 8, 20. Spectral Sensitivity Curves"
+digitized = "vector"
+notes = """
+The axis is "Relative Sensitivity (log)" with no numbers: only a 1.0 \
+interval is marked. The CSV puts 0.0 on the lower line of that mark \
+and 1.0 on the upper line, so only differences are meaningful. \
+Column `c4` is the dashed "Cyan Sensitive Layer" curve, the fourth \
+colour-sensitive layer; it is not an image-forming record of its own \
+(see [layers]). Its artwork is the same as in the Pro 400H sheet \
+AF3-176E (476-552 nm, peak 0.42 at 520 nm), so it reads as a \
+schematic rather than a measurement of this film."""
+
+[dye_density]
+normalization = "Typical densities for a mid-scale neutral subject and for D-mini."
+figure = "p. 8, 22. Spectral Dye Density Curves"
+digitized = "vector"
+notes = """
+Only "Minimum Density" and "Mid-scale Density" are published; no \
+per-dye curves. The density axis is labeled at 0.0, 1.0 and 2.0 only."""
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight, 1/125 sec."
+process = "C-41"
+axis = "lux_seconds"          # "Exposure [log H (lux-seconds)]"
+figure = "p. 8, 19. Characteristic Curves"
+digitized = "vector"
+notes = """
+Each curve is drawn as two Bezier segments and runs to the right edge \
+of the frame (log H 0.48). No normal-exposure point is marked."""
+
+[mtf]
+conditions = "Exposure: Daylight; Process: C-41"
+figure = "p. 8, 21. MTF Curve"
+digitized = "vector"
+notes = """
+One curve, colour not stated, 2.5 to 95 cycles/mm. It is plotted \
+above 100 % at low frequencies (117 % at 2.5 cycles/mm), as printed."""
+
+[granularity]
+rms = 3                       # "Diffuse RMS Granularity Value ..... 3"
+definition = """
+Micro-Densitometer Measurement Aperture: 48 µm in diameter. \
+Sample Density: +1.0 above minimum density. \
+Based on Fujifilm measurements. Due to difference in measurement \
+conditions, comparison with color reversal film is not possible."""
+
+[resolving_power]
+# lines/mm, p. 7
+low_contrast = 63             # "Test-Object Contrast: 1.6:1"
+high_contrast = 125           # "Test-Object Contrast: 1000:1"

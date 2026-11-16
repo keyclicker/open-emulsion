@@ -1,0 +1,103 @@
+id = "fuji_superia_xtra_400"
+name = "Fujicolor Superia X-TRA 400 [CH]"
+manufacturer = "fuji"
+kind = "negative"
+process = "C-41"              # "Fujifilm Processes CN-16, CN-16Q, CN-16FA, CN-16L, CN-16S or Process C-41"
+balance = "daylight"
+speed = 400                   # ISO 400/27°; tungsten 3200 K with Wratten 80A: 100/21°
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow"]
+
+[base]
+material = "acetate"          # "Cellulose Triacetate"
+thickness_um = 122            # 135
+antihalation = "dye_layer"    # "Antihalation Layer" between base and emulsion
+                              # (Film Structure, p. 5); its composition is not stated
+
+[source]
+publication = "AF3-0217E"
+title = "FUJIFILM PRODUCT INFORMATION BULLETIN, FUJICOLOR SUPERIA X-TRA 400 [CH]"
+date = "2006-10"              # "Ref. No. AF3-0217E (KAMIQ-06.10-FP)"
+url = "https://asset.fujifilm.com/www/za/files/2019-09/af234c58ab3d3b67b41cde22b1155309/films_superia-xtra400_datasheet_01.pdf"
+sha256 = "7e77f9c3bd3001e40f8cafea55c73cdfda09fd1980b55b73862d6da87f6a11b2"
+retrieved = "2026-11-16"
+notes = """
+This is the 2006 emulsion, type [CH] ("production number H74 and \
+above"), which the sheet calls the new SUPERIA X-TRA 400. The same \
+file is served at \
+https://asset.fujifilm.com/www/br/files/2025-08/ff5293886cfb9e28ecac519c4aabfbb6/films_superia-xtra400_datasheet_01.pdf. \
+The Japanese sheet 013AR0316A (2007-08, \
+https://asset.fujifilm.com/www/jp/files/2024-04/e3d01e65a65f6825eeb14c6bbd05e523/datasheet_superiax-tra400_01.pdf, \
+sha256 28587420279df037c39c30d69eeca3161e2c4580c20e474531556a9ce59b3b03) \
+carries the same four figures (identical vector paths). The spectral \
+sensitivity, spectral dye density and MTF figures of this sheet are \
+also printed, unchanged, in the SUPERIA PREMIUM 400 sheet 013AR0324A \
+(2009) and the FUJICOLOR C200 sheet AF3-0249E (2017); only the \
+characteristic curves differ between the three films."""
+
+[layers]
+# Film Structure, p. 5, top to bottom, with the image each forms.
+# This emulsion has no fourth (cyan-sensitive) layer.
+structure = [
+    "Protective Layer",
+    "Blue Sensitive Layer Containing Colorless Yellow Coupler: Yellow Negative Image",
+    "Yellow Filter Layer",
+    "Green Sensitive Layer Containing Yellow Colored Magenta Coupler: Magenta Negative Image and Yellow Colored Residual Coupler",
+    "Interlayer",
+    "Red Sensitive Layer Containing Red Colored Cyan Coupler: Cyan Negative Image and Red Colored Residual Coupler",
+    "Interlayer",
+    "Antihalation Layer",
+    "Film Base",
+]
+
+[sensitivity]
+definition = "Sensitivity equals the reciprocal of the exposure (J/cm2) required to produce a specified density."
+conditions = "Process: CN-16; Densitometry: Status M; Density: 1.0 above D-min."
+figure = "p. 6, 18. Spectral Sensitivity Curves"
+digitized = "vector"
+notes = """
+The axis is "Relative Sensitivity (log)" with no numbers: only a 1.0 \
+interval is marked. The CSV puts 0.0 on the lower line of that mark \
+and 1.0 on the upper line, so only differences are meaningful. The \
+blue curve starts at 402 nm, as drawn."""
+
+[dye_density]
+normalization = "Typical densities for a mid-scale neutral subject and for D-mini."
+figure = "p. 6, 20. Spectral Dye Density Curves"
+digitized = "vector"
+notes = """
+Only "Minimum Density" and "Mid-scale Density" are published; no \
+per-dye curves."""
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight, 1/125 sec."
+process = "CN-16"
+axis = "lux_seconds"          # "Exposure [log H (lux-seconds)]"
+figure = "p. 6, 17. Characteristic Curves"
+digitized = "vector"
+notes = """
+Each curve is drawn as two or three Bezier segments. No \
+normal-exposure point is marked."""
+
+[mtf]
+conditions = "Exposure: Daylight; Process: CN-16"
+figure = "p. 6, 19. MTF Curve"
+digitized = "vector"
+notes = """
+One curve, colour not stated. It is plotted above 100 % at low \
+frequencies (117 % at 3.5 cycles/mm), as printed. The grid is \
+hand-drawn: ticks sit up to 0.015 decade off a log scale on both axes \
+(least-squares axes through all printed ticks)."""
+
+[granularity]
+rms = 4                       # "Diffuse RMS Granularity Value ....... 4"
+definition = """
+Micro-densitometer Measurement Aperture: 48 µm in diameter. \
+Sample Density: 1.0 above minimum density. \
+Based on Fujifilm measurements. Due to difference in measurement \
+conditions, comparison with color reversal film is not possible."""
+
+[resolving_power]
+# lines/mm, p. 5
+low_contrast = 50             # "Test-Object Contrast: 1.6:1"
+high_contrast = 125           # "Test-Object Contrast: 1000:1"

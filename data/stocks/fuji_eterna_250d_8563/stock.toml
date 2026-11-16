@@ -1,0 +1,94 @@
+id = "fuji_eterna_250d_8563"
+name = "Fujicolor Negative Film ETERNA 250D (35 mm Type 8563, 16 mm Type 8663)"
+manufacturer = "fuji"
+kind = "negative"
+process = "ECN-2"             # "can be processed with Process ECN-2 and formulas published by Eastman Kodak for Eastman Color Negative Film"
+balance = "daylight"          # "color balanced for daylight"
+speed = 250                   # EI 250 daylight; tungsten 3200 K with Kodak No. 80A: 64
+missing = [
+    "dye_density.cyan", "dye_density.magenta", "dye_density.yellow",
+    "base.thickness_um", "base.antihalation",
+]
+
+[base]
+material = "acetate"          # "coated with a triacetate safety base ... tinted light cyan"
+
+[source]
+publication = "KB-0507ER"
+title = "FUJICOLOR NEGATIVE FILM ETERNA 250D, 35mm Type 8563 / 16mm Type 8663"
+date = "2007-05"              # "Ref. No. KB-0507ER (SK·07·05·F1120·F9711) Printed in Japan © 2005 FUJIFILM Corporation"
+url = "https://modusdever.com/assets/Manuais/fuji/eterna250d.pdf"
+sha256 = "fa2280f6ca645249476415859ed088c1728151be054e88f1f41344628b4afe3b"
+retrieved = "2026-11-16"
+notes = """
+Fujifilm's own brochure (a print proof with crop marks, pages rotated \
+90 degrees), downloaded from a third-party mirror: fujifilm.com no \
+longer serves it and web.archive.org was unreachable on the retrieval \
+date. An earlier one-page curve sheet \
+(https://cinematography.net/Files-2/ETERNA250D_curve.pdf, PDF dated \
+2005-08-21, sha256 \
+032ccf30191f76f0346197db6bdd05fd789615f1dc47a8063ae94260c564c44e) \
+plots different curves in all four figures: characteristic curves \
+against "Exposure [log H (lux second)]" with blue D-min 0.84 instead \
+of 0.69, and spectral sensitivity peaks B 2.51 / G 2.27 / R 2.23 \
+instead of 2.01 / 2.02 / 1.46. This revision is used throughout; the \
+2005 sheet is not merged in."""
+
+[sensitivity]
+definition = "Sensitivity: Reciprocal of exposure (ergs/cm2) required to produce specified density"
+conditions = "Processing: Specified standard conditions; Densitometry: Arbitrary three color densities; Density: 0.40 above minimum density"
+figure = "p. 1, Spectral sensitivity curves"
+digitized = "vector"
+notes = """
+The axis is "Relative spectral sensitivity (log)", numbered 0.0 to \
+3.0; values are as printed."""
+
+[dye_density]
+normalization = "Typical densities for a mid-scale neutral subject; Minimum densities"
+figure = "p. 1, Spectral density curves"
+digitized = "vector"
+notes = """
+Only the mid-scale neutral and the minimum densities are published; no \
+per-dye curves."""
+
+[curves]
+densitometry = "status_m"     # "Three color densities (status M)"
+exposure = "5400K light source for 1/50 second with Fuji Filter SC-41"
+process = "Specified standard conditions"
+axis = "relative"             # printed axis: "Camera stop", -6.0 to 6.0
+gray_log_exposure = 0.0       # camera stop 0.0
+figure = "p. 1, Characteristic curves"
+digitized = "vector"
+notes = """
+The exposure axis is printed in camera stops. `log_exposure` is \
+stops x log10(2), with 0 at camera stop 0.0; no lux-second scale is \
+given. The sheet does not define camera stop 0.0; it is recorded as \
+the normal-exposure point. Printed under the figure: "In order to \
+simulate conditions closest to practical use, exposure was made under \
+a 5400K light source, through a Fuji SC-41 ultraviolet absorbing \
+filter. Processing was carried out under standard conditions and the \
+three color densities were measured, producing the results indicated \
+in the graph above." """
+
+[mtf]
+definition = """
+Contrast transfer function: "Spatial frequency attenuation \
+characteristic of amplitude relative to rectangular wave chart. (Data \
+is normalized for amplitude of zero frequency.)" """
+conditions = "Processing: Specified standard conditions; Density: 1.1 (Visual diffuse density)"
+figure = "p. 1, Contrast transfer function"
+digitized = "vector"
+notes = """
+This is a square-wave response (CTF), not a sine-wave MTF. One curve, \
+colour not stated, 2 to 50 cycles/mm. The figure prints response as a \
+fraction (1.0, 0.5, 0.1); the CSV is in percent. The curve is drawn \
+above the 1.0 line at low frequencies (108 % at 5 cycles/mm). The ten \
+response grid lines (1.0 to 0.1) sit up to 0.011 decade off a log \
+scale; the axis is the least-squares fit through all of them."""
+
+[granularity]
+rms = 3.5
+definition = """
+1,000 times the data obtained from measurement taken at a visual \
+diffuse density of 1.0 above minimum density, using a 48µm diameter \
+aperture"""

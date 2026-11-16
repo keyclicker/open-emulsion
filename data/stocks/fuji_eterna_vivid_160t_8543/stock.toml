@@ -1,0 +1,82 @@
+id = "fuji_eterna_vivid_160t_8543"
+name = "Fujicolor Negative Film ETERNA Vivid 160 (35 mm Type 8543, 16 mm Type 8643)"
+manufacturer = "fuji"
+kind = "negative"
+process = "ECN-2"             # "can be processed with Process ECN-2 and formulas published by Eastman Kodak for Eastman Color Negative Film"
+balance = "tungsten"          # "color balanced for tungsten light (3200K)"
+speed = 160                   # EI 160 tungsten; daylight 100 with Fuji LBA-12 or Kodak No. 85
+missing = [
+    "dye_density.cyan", "dye_density.magenta", "dye_density.yellow",
+    "base.thickness_um", "base.antihalation",
+]
+
+[base]
+material = "acetate"          # "coated on a triacetate safety base"
+
+[source]
+publication = "KB-0701E"
+title = "FUJICOLOR NEGATIVE FILM ETERNA Vivid 160, 35mm Type 8543 / 16mm Type 8643"
+date = "2007-03"              # "Ref. No. KB-0701E (SK·07·03·F1120·F9711) Printed in Japan © 2007 FUJIFILM Corporation"
+url = "https://modusdever.com/assets/Manuais/fuji/eterna_vivid160.pdf"
+sha256 = "469ffd7d9844334360a9296b4df9e25f18f70b58121c9e5a02642bf40ae5d9b5"
+retrieved = "2026-11-16"
+notes = """
+Fujifilm's own brochure (pages rotated 90 degrees), downloaded from a \
+third-party mirror: fujifilm.com no longer serves it and \
+web.archive.org was unreachable on the retrieval date. The \
+characteristic curves agree with those in the FUJIFILM MOTION PICTURE \
+FILM MANUAL, Ref. No. KB-1101E (2011-02), within 0.0001 D."""
+
+[sensitivity]
+definition = "Sensitivity: Reciprocal of exposure (ergs/cm2) required to produce specified density"
+conditions = "Processing: Specified standard conditions; Densitometry: Arbitrary three color densities; Density: 0.40 above minimum density"
+figure = "p. 1, Spectral sensitivity curves"
+digitized = "vector"
+notes = """
+The axis is "Relative spectral sensitivity (log)", numbered 0.0 to \
+3.0; values are as printed."""
+
+[dye_density]
+normalization = "Typical densities for a mid-scale neutral subject; Minimum densities"
+figure = "p. 1, Spectral density curves"
+digitized = "vector"
+notes = """
+Only the mid-scale neutral and the minimum densities are published; no \
+per-dye curves. The 500 and 600 nm grid lines sit up to 1.2 nm off a \
+regular scale (least-squares axis through the four ticks)."""
+
+[curves]
+densitometry = "status_m"     # "Three color densities (status M)"
+exposure = "3200K light source for 1/50 second with Fuji Filter SC-41"
+process = "Specified standard conditions"
+axis = "relative"             # printed axis: "Camera stop", -6.0 to 6.0
+gray_log_exposure = 0.0       # camera stop 0.0
+figure = "p. 1, Characteristic curves"
+digitized = "vector"
+notes = """
+The exposure axis is printed in camera stops. `log_exposure` is \
+stops x log10(2), with 0 at camera stop 0.0; no lux-second scale is \
+given. The sheet does not define camera stop 0.0; it is recorded as \
+the normal-exposure point."""
+
+[mtf]
+definition = """
+Contrast transfer function: "Spatial frequency attenuation \
+characteristic of amplitude relative to rectangular wave chart. (Data \
+is normalized for amplitude of zero frequency.)" """
+conditions = "Processing: Specified standard conditions; Density: 1.1 (Visual diffuse density)"
+figure = "p. 1, Contrast transfer function"
+digitized = "vector"
+notes = """
+This is a square-wave response (CTF), not a sine-wave MTF. One curve, \
+colour not stated, 2 to 50 cycles/mm, response axis in percent (100, \
+50, 10). The curve is drawn above the 100 line at low frequencies \
+(111 % at 8 cycles/mm). The ten response grid lines sit up to 0.009 \
+decade off a log scale (least-squares axis through all of them)."""
+
+[granularity]
+rms = 3.5
+definition = """
+1,000 times the data obtained from measurement taken at a visual \
+diffuse density of 1.0 above minimum density, using a 48 µm diameter \
+aperture"""

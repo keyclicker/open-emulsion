@@ -1,0 +1,14 @@
+name = "Pro 400H, minilab"
+description = "Fujicolor Pro 400H scanned narrow-band and printed by laser on Crystal Archive DPII: the Fuji minilab chain"
+
+[film]
+stock = "fuji_pro_400h"
+format = "135"
+
+[transfer]
+kind = "scan"
+scanner = "arriscan"
+light = "enlarger"
+
+[print]
+stock = "fuji_crystal_archive_dpii"

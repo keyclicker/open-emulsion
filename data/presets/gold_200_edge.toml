@@ -1,0 +1,12 @@
+name = "Gold 200 on Ektacolor Edge"
+description = "Kodak Gold 200 enlarged onto Ektacolor Edge, the consumer paper it was sold with"
+
+[film]
+stock = "kodak_gold_200"
+format = "135"
+
+[transfer]
+light = "enlarger"
+
+[print]
+stock = "kodak_ektacolor_edge"

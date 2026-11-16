@@ -1,0 +1,88 @@
+id = "fuji_eterna_400t_8583"
+name = "Fujicolor Negative Film ETERNA 400 (35 mm Type 8583, 16 mm Type 8683)"
+manufacturer = "fuji"
+kind = "negative"
+process = "ECN-2"             # assumption: the sources used do not name the process for this film
+                              # ("Specified standard conditions"); Fujifilm states ECN-2 for
+                              # its other colour negative films of the period (e.g. KB-0507ER)
+balance = "tungsten"          # "color balanced for tungsten light (3200K)"
+speed = 400                   # EI 400 tungsten; daylight 250 with Kodak No. 85
+missing = [
+    "dye_density.cyan", "dye_density.magenta", "dye_density.yellow",
+    "base.material", "base.thickness_um", "base.antihalation",
+]
+
+[source]
+publication = "KB-1101E"
+title = "FUJIFILM MOTION PICTURE FILM MANUAL"
+date = "2011-02"              # "Ref. No.KB-1101E(SK·11·02·F1079) Printed in Japan © 2011 FUJIFILM Corporation"
+url = "https://bioskoplab.wordpress.com/wp-content/uploads/2011/10/fujifilm_motion_picture_film_manual.pdf"
+sha256 = "ea0e62f1c1674b77ee637142433f33c32b3af218c9c80e1155e06881856fca57"
+retrieved = "2026-11-16"
+notes = """
+Fujifilm's last film manual, downloaded from a third-party mirror \
+(fujifilm.com no longer serves it; web.archive.org was unreachable on \
+the retrieval date). For ETERNA 400 (pp. 18-21) it gives exposure \
+index, colour balance and the characteristic curves only. The other \
+figures come from the 2005 curve sheet named in their tables. That \
+sheet's own characteristic curves agree with the manual's (rms \
+difference 0.002 D), so the two describe the same film."""
+
+[sensitivity]
+definition = "Sensitivity: Reciprocal of exposure (ergs/cm2) required to produce specified density"
+conditions = "Processing: Specified standard conditions; Densitometry: Arbitrary three color densities; Density: 0.40 above minimum density"
+figure = "Spectral sensitivity curves"
+digitized = "vector"
+source = { publication = "Fujicolor Negative Film ETERNA 400, curve sheet (ETERNA400_curve.pdf)", date = "2005-06", url = "https://cinematography.net/Files-2/ETERNA400_curve.pdf", sha256 = "beed0592b89456925819dc5037655c1ff79023996c994e60c5531f705ae61533" }
+notes = """
+The axis is "Relative Spectral Sensitivity (log)", numbered 0.0 to \
+3.0; values are as printed. The blue curve starts at 382 nm, left of \
+the 400 nm grid line, as drawn."""
+
+[dye_density]
+normalization = "Typical Densities for a Mid-scale Neutral Subject; Minimum Densities"
+figure = "Spectral density curves"
+digitized = "vector"
+source = { publication = "Fujicolor Negative Film ETERNA 400, curve sheet (ETERNA400_curve.pdf)", date = "2005-06", url = "https://cinematography.net/Files-2/ETERNA400_curve.pdf", sha256 = "beed0592b89456925819dc5037655c1ff79023996c994e60c5531f705ae61533" }
+notes = """
+Only the mid-scale neutral and the minimum densities are published; no \
+per-dye curves."""
+
+[curves]
+densitometry = "status_m"     # "Three color densities (status M)"
+exposure = "3200K light source for 1/50 second with Fuji Filter SC-41"
+process = "Specified standard conditions"
+axis = "relative"             # printed axis: "Camera stop", -6.0 to 6.0
+gray_log_exposure = 0.0       # camera stop 0.0
+figure = "p. 21 (PDF page 12), Characteristic curves"
+digitized = "vector"
+notes = """
+The exposure axis is printed in camera stops. `log_exposure` is \
+stops x log10(2), with 0 at camera stop 0.0; no lux-second scale is \
+given. The manual does not define camera stop 0.0; it is recorded as \
+the normal-exposure point."""
+
+[mtf]
+definition = """
+Contrast transfer function: "Spatial frequency attenuation \
+characteristic of amplitude relative to rectangular wave chart. \
+(Data is normalized for amplitude of zero frequency.)" """
+conditions = "Processing: Specified standard conditions; Density: 1.1 (Visual diffuse density)"
+figure = "Contrast transfer function"
+digitized = "vector"
+source = { publication = "Fujicolor Negative Film ETERNA 400, curve sheet (ETERNA400_curve.pdf)", date = "2005-06", url = "https://cinematography.net/Files-2/ETERNA400_curve.pdf", sha256 = "beed0592b89456925819dc5037655c1ff79023996c994e60c5531f705ae61533" }
+notes = """
+This is a square-wave response (CTF), not a sine-wave MTF. One curve, \
+colour not stated, 1 to 51 cycles/mm. The figure prints response as a \
+fraction (1.0, 0.5, 0.1); the CSV is in percent. The curve starts on \
+the 1.0 grid line, but that line sits 0.011 decade above the \
+least-squares scale through all ten grid lines (1.0 to 0.1), so the \
+plateau reads 102.5 %."""
+
+[granularity]
+rms = 3.7
+definition = """
+1,000 times the data obtained from measurement taken at a visual \
+diffuse density of 1.0 above minimum density, using a 48µm diameter \
+aperture"""
+source = { publication = "Fujicolor Negative Film ETERNA 400, curve sheet (ETERNA400_curve.pdf)", date = "2005-06", url = "https://cinematography.net/Files-2/ETERNA400_curve.pdf", sha256 = "beed0592b89456925819dc5037655c1ff79023996c994e60c5531f705ae61533" }

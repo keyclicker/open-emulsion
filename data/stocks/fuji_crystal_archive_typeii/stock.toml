@@ -1,0 +1,40 @@
+id = "fuji_crystal_archive_typeii"
+name = "Fujicolor Crystal Archive Paper Type II"
+manufacturer = "fuji"
+kind = "paper"
+process = "RA-4"              # "Fujicolor Paper Process CP48S and CP49E or RA-4 type processes"
+missing = ["curves", "mtf", "granularity", "base.thickness_um", "dye_density.dmin", "dye_density.midscale"]
+
+[base]
+material = "rc_paper"         # paper-structure diagram: "Resin-coated paper"
+surfaces = ["Glossy", "Lustre", "Matte"]
+
+[source]
+publication = "AF3-190U2"
+title = "FUJIFILM PRODUCT INFORMATION BULLETIN: FUJICOLOR CRYSTAL ARCHIVE PAPER TYPE II"
+date = "2012-08"              # not printed; PDF created 2012-08-29 (FUJIFILM North America Corporation)
+url = "https://www.freestylephoto.com/static/pdf/product_pdf/fujifilm/Fujicolor_Crystal_Archive_RA-_Color_Print_Paper_Type_II-Technical-Specs.pdf"
+sha256 = "4faa6af283046c49105e67702faebd57ff81b254de998621ed6b65d3bf6e6aed"
+retrieved = "2026-11-16"
+notes = "Mirror at a retailer (Freestyle Photo): Fujifilm USA no longer hosts the bulletin and web.archive.org refused requests on the day of retrieval. The file is Fujifilm's own PDF (title AF3-190U2_PIB_TypeII_Paper.pub). 'designed to produce high image quality color prints on both analog and digital printers'."
+
+[sensitivity]
+definition = "Sensitivity equals the reciprocal of the exposure (J/cm2) required to produce a specified density."
+conditions = "Process: CP-48S; Densitometry: Status A; Density: 1.0 above Dmin"
+axis = "Relative Sensitivity; logarithmic: '0.0' at the bottom of the frame and a 1.0 bracket between the two grid lines above it"
+figure = "p. 4, 13. Spectral sensitivity curves"
+digitized = "raster"
+notes = "Traced by hue from the embedded colour scan (two image strips, 535 x 518 px together; 0.77 nm and 0.008 log units per pixel, strokes 3 px wide). Hand-drawn grid: the 100 nm lines sit up to 0.8 nm off the fitted wavelength axis. Where the blue curve passes under the green one it is bridged with a straight chord (up to 9 nm). Steep flanks carry pixel noise of about 0.03 log units."
+
+[dye_density]
+normalization = "not stated; each dye peaks at 1.0"
+mode = "reflection"           # axis: "Spectral Reflection Density"
+conditions = "Process: CP-48S"
+figure = "p. 4, 12. Spectral dye density curve"
+digitized = "raster"
+notes = "Traced by hue from the embedded 554 x 435 px colour scan (0.71 nm and 0.004 density per pixel, strokes 3 px wide). Hand-drawn grid: the 100 nm lines sit up to 0.8 nm off the fitted wavelength axis. Cyan is hidden under magenta from 418 to 432 nm (left empty); magenta disappears under the other two beyond 646 nm. No D-min (paper base) or neutral curve."
+
+[printing]
+# "8. Calibration data for printers", p. 3
+agfa_dlab_dmax_aim = { r = 2.12, g = 2.18, b = 2.05 }
+agfa_dlab_cal_factor = { r = 1.00, g = 0.99, b = 0.98 }

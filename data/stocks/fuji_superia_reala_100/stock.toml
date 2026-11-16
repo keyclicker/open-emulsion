@@ -1,0 +1,86 @@
+id = "fuji_superia_reala_100"
+name = "Fujicolor Superia Reala [CS]"
+manufacturer = "fuji"
+kind = "negative"
+process = "C-41"              # "Fujifilm Processes CN-16, CN-16Q, CN-16FA, CN-16L, CN-16S or C-41"
+balance = "daylight"
+speed = 100                   # ISO 100/21°; tungsten 3200 K with LBB-12 (or Wratten 80A): ISO 25/15°
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow", "base.thickness_um", "base.antihalation"]
+
+[base]
+material = "acetate"          # "Cellulose Triacetate"
+
+[source]
+publication = "AF3-967E"
+title = "FUJIFILM DATA SHEET, FUJICOLOR SUPERIA REALA [CS]"
+date = "2000-12"              # "Ref. No. AF3-967E (EIGI-00.12-HB 8-4)"
+url = "https://juneleung.github.io/filmdoc/fuji/superia_reala_datasheet.pdf"
+sha256 = "ec54079823e729707202749f9d0dfc8b8c52dbf21b74734098ccd7d05ff7ac27"
+retrieved = "2026-11-16"
+notes = """
+Fujifilm's data sheet under its fujifilm.com file name, downloaded \
+from a third-party mirror: fujifilm.com no longer serves it and \
+web.archive.org was unreachable on the retrieval date. The sheet names \
+the base material but not its thickness; the film structure figure \
+(p. 3) was not transcribed. Fujifilm Japan still serves a 2006 sheet \
+for フジカラー REALA ACE \
+(https://asset.fujifilm.com/www/jp/files/2024-04/2dca996da7fa6b3e34edda4c943870c2/datasheet_realaace_01.pdf, \
+sha256 04bb3116657b2263aa19682ff56cb41c779ed14931272325d42e9f753b64b918), \
+the Japanese-market Reala with the same rms and resolving power and \
+redrawn figures; it is not used here because the two sheets do not \
+say whether the films are the same."""
+
+[sensitivity]
+definition = "Sensitivity equals the reciprocal of the exposure (J/cm2) required to produce a specified density."
+conditions = "Process: CN-16; Densitometry: Status M; Density: 1.0 above D-min."
+figure = "p. 4, 15. Spectral Sensitivity Curves"
+digitized = "vector"
+notes = """
+The axis is "Relative Sensitivity (log)" with no numbers: only a 1.0 \
+interval is marked. The CSV puts 0.0 on the lower line of that mark \
+and 1.0 on the upper line, so only differences are meaningful. \
+Column `c4` is the dashed "Cyan Sensitive Layer" curve, the fourth \
+sensitized layer; it is not an image-forming record of its own."""
+
+[dye_density]
+normalization = "Typical densities for a mid-scale neutral subject and for D-mini."
+figure = "p. 4, 17. Spectral Dye Density Curves"
+digitized = "vector"
+notes = """
+Only "Minimum Density" and "Mid-scale Density" are published; no \
+per-dye curves. The mid-scale curve runs to 722 nm, past the \
+700 nm grid line, as drawn."""
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight, 1/125 sec."
+process = "CN-16"
+axis = "lux_seconds"          # "Exposure [log H (lux-seconds)]"
+figure = "p. 4, 14. Characteristic Curves"
+digitized = "vector"
+notes = """
+Grid lines sit up to 0.014 off a regular scale on both axes \
+(least-squares axes through all printed ticks). No normal-exposure \
+point is marked."""
+
+[mtf]
+conditions = "Exposure: Daylight; Process: CN-16"
+figure = "p. 4, 16. MTF Curve"
+digitized = "vector"
+notes = """
+One curve, colour not stated. It is plotted above 100 % at low \
+frequencies (118 % at 3.5 cycles/mm), as printed. The response grid \
+is uneven: its lines below 10 % are spaced wider than a log scale, so \
+the least-squares axis through all eleven ticks is off by up to \
+0.027 decade (3 % of the value across the range the curve covers)."""
+
+[granularity]
+rms = 4                       # "Diffuse RMS Granularity Value ..... 4"
+definition = """
+Micro-densitometer Measurement Aperture: 48 µm in diameter. \
+Magnification: 12 X. Sample Density: 1.0 above minimum density"""
+
+[resolving_power]
+# lines/mm, p. 3
+low_contrast = 63             # "Chart Contrast 1.6:1"
+high_contrast = 125           # "Chart Contrast 1000:1"

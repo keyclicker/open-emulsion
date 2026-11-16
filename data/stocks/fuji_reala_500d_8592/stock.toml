@@ -1,0 +1,90 @@
+id = "fuji_reala_500d_8592"
+name = "Fujicolor Negative Film REALA 500D (35 mm Type 8592, 16 mm Type 8692)"
+manufacturer = "fuji"
+kind = "negative"
+process = "ECN-2"             # assumption: the sources used do not name the process for this film
+                              # ("Specified standardized conditions"); Fujifilm states ECN-2 for
+                              # its other colour negative films of the period (e.g. KB-0507ER)
+balance = "daylight"          # "color-balanced for exposure to daylight"
+speed = 500                   # EI 500 daylight; tungsten 3200 K with Kodak No. 80A: 125
+missing = [
+    "dye_density.cyan", "dye_density.magenta", "dye_density.yellow",
+    "base.material", "base.thickness_um", "base.antihalation",
+]
+
+[source]
+publication = "KB-1101E"
+title = "FUJIFILM MOTION PICTURE FILM MANUAL"
+date = "2011-02"              # "Ref. No.KB-1101E(SK·11·02·F1079) Printed in Japan © 2011 FUJIFILM Corporation"
+url = "https://bioskoplab.wordpress.com/wp-content/uploads/2011/10/fujifilm_motion_picture_film_manual.pdf"
+sha256 = "ea0e62f1c1674b77ee637142433f33c32b3af218c9c80e1155e06881856fca57"
+retrieved = "2026-11-16"
+notes = """
+Fujifilm's last film manual, downloaded from a third-party mirror \
+(fujifilm.com no longer serves it; web.archive.org was unreachable on \
+the retrieval date). For REALA 500D (pp. 42-45) it gives exposure \
+index, colour balance and the characteristic curves only. The other \
+figures come from the 2005 curve sheet named in their tables."""
+
+[sensitivity]
+definition = "Sensitivity: Reciprocal of Exposure (ergs/cm2) Required to Produce Specified Density"
+conditions = "Processing: Specified Standardized Conditions; Densitometry: Arbitrary Three Color Densities; Density: 0.40 above Minimum Density"
+figure = "Spectral sensitivity curves"
+digitized = "vector"
+source = { publication = "Fujicolor Negative Film REALA 500D, curve sheet (Reala500D_curve.pdf)", date = "2005-08", url = "https://cinematography.net/Files-2/Reala500D_curve.pdf", sha256 = "30df490372e84a3e9bb667cbef2b7734d025321f89d5aa5d6ec3575fdde12c2a" }
+notes = """
+The axis is "Relative Spectral Sensitivity (log)", numbered 0.0 to \
+3.0; values are as printed. Column `c4` is the dotted curve labeled \
+"C": the fourth colour layer ("4th Color Layer"), not an image-forming \
+record of its own. The 50 nm grid lines sit up to 0.9 nm off a regular \
+scale (least-squares axis through all seven)."""
+
+[dye_density]
+normalization = "Typical Densities for a Mid-scale Neutral Subject; Minimum Densities"
+figure = "Spectral density curves"
+digitized = "vector"
+source = { publication = "Fujicolor Negative Film REALA 500D, curve sheet (Reala500D_curve.pdf)", date = "2005-08", url = "https://cinematography.net/Files-2/Reala500D_curve.pdf", sha256 = "30df490372e84a3e9bb667cbef2b7734d025321f89d5aa5d6ec3575fdde12c2a" }
+notes = """
+Only the mid-scale neutral and the minimum densities are published; no \
+per-dye curves."""
+
+[curves]
+densitometry = "status_m"     # "Three color densities (status M)"
+exposure = "5400K light source for 1/50 second with Fuji Filter SC-41"
+process = "Specified standardized conditions"
+axis = "lux_seconds"          # "Exposure [log H (lux x second)]"
+figure = "p. 45 (PDF page 24), Characteristic curves"
+digitized = "vector"
+notes = """
+The axis is labeled in bar notation ("4.0" under a bar = -4.0, "4.5" \
+under a bar = -3.5, ... 0.0, 0.5). No normal-exposure point is \
+marked. The 2005 curve sheet plots curves of the same shape (rms \
+difference 0.008 D once aligned) 0.82 log H further right on its own \
+lux-second axis, and 0.3 log H less of their upper end. The manual's \
+scale is used: it is the later publication."""
+
+[mtf]
+definition = """
+Contrast transfer function: "Spatial frequency attenuation \
+characteristic of amplitude relative to rectangular wave chart. \
+(Presented data is normalized with the amplitude of a zero \
+frequency.)" """
+conditions = "Processing: Specified Standardized Conditions; Density: 0.9 (Visual Diffuse Density)"
+figure = "Contrast transfer function"
+digitized = "vector"
+source = { publication = "Fujicolor Negative Film REALA 500D, curve sheet (Reala500D_curve.pdf)", date = "2005-08", url = "https://cinematography.net/Files-2/Reala500D_curve.pdf", sha256 = "30df490372e84a3e9bb667cbef2b7734d025321f89d5aa5d6ec3575fdde12c2a" }
+notes = """
+This is a square-wave response (CTF), not a sine-wave MTF. One curve, \
+colour not stated, 2 to 50 cycles/mm. The figure prints response as a \
+fraction (1.0, 0.5, 0.1); the CSV is in percent. The grid is \
+hand-placed: ticks sit up to 0.020 decade (frequency) and 0.014 decade \
+(response) off a log scale; axes are least-squares fits through all \
+printed ticks, which puts the plateau at 102.5 %."""
+
+[granularity]
+rms = 4.0
+definition = """
+1000 times the data obtained from the measurement taken at a visual \
+diffuse density 1.0 above the minimum density; a 48µm diameter \
+aperture used"""
+source = { publication = "Fujicolor Negative Film REALA 500D, curve sheet (Reala500D_curve.pdf)", date = "2005-08", url = "https://cinematography.net/Files-2/Reala500D_curve.pdf", sha256 = "30df490372e84a3e9bb667cbef2b7734d025321f89d5aa5d6ec3575fdde12c2a" }

@@ -1,0 +1,43 @@
+id = "fuji_eterna_vivid_250d_8546"
+name = "Fujicolor Negative Film ETERNA Vivid 250D (35 mm Type 8546, 16 mm Type 8646)"
+manufacturer = "fuji"
+kind = "negative"
+process = "ECN-2"             # assumption: the source used does not name the process for this film
+                              # ("Specified standardized conditions"); Fujifilm states ECN-2 for
+                              # its other colour negative films of the period (e.g. KB-0507ER)
+balance = "daylight"          # "color balanced for daylight"
+speed = 250                   # EI 250 daylight; tungsten 3200 K with Kodak No. 80A: 64
+missing = [
+    "sensitivity", "dye_density", "mtf", "granularity",
+    "base.material", "base.thickness_um", "base.antihalation",
+]
+
+[source]
+publication = "KB-1101E"
+title = "FUJIFILM MOTION PICTURE FILM MANUAL"
+date = "2011-02"              # "Ref. No.KB-1101E(SK·11·02·F1079) Printed in Japan © 2011 FUJIFILM Corporation"
+url = "https://bioskoplab.wordpress.com/wp-content/uploads/2011/10/fujifilm_motion_picture_film_manual.pdf"
+sha256 = "ea0e62f1c1674b77ee637142433f33c32b3af218c9c80e1155e06881856fca57"
+retrieved = "2026-11-16"
+notes = """
+Fujifilm's last film manual, downloaded from a third-party mirror \
+(fujifilm.com no longer serves it; web.archive.org was unreachable on \
+the retrieval date). For ETERNA Vivid 250D (pp. 34-37) it gives \
+exposure index, colour balance and the characteristic curves only. \
+The film's own brochure, which would carry spectral sensitivity, \
+spectral density, contrast transfer and rms granularity, was not \
+found."""
+
+[curves]
+densitometry = "status_m"     # "Three color densities (status M)"
+exposure = "5400K light source for 1/50 second with Fuji Filter SC-41"
+process = "Specified standardized conditions"
+axis = "relative"             # printed axis: "Camera stop", -6.0 to 6.0
+gray_log_exposure = 0.0       # camera stop 0.0
+figure = "p. 37 (PDF page 20), Characteristic curves"
+digitized = "vector"
+notes = """
+The exposure axis is printed in camera stops. `log_exposure` is \
+stops x log10(2), with 0 at camera stop 0.0; no lux-second scale is \
+given. The manual does not define camera stop 0.0; it is recorded as \
+the normal-exposure point."""

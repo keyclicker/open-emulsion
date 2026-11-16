@@ -1,0 +1,83 @@
+id = "fuji_eterna_cp_3513di"
+name = "Fujicolor Positive Film Eterna-CP 3513DI"
+manufacturer = "fuji"
+kind = "print_film"
+process = "ECP-2B"            # as printed: "Process ECP-2B for Eastman Color Print Film. The
+                              # process steps of prebath and rem-jet removal & rinse may be omitted."
+formats = "35mm Type 3513DI / 16mm Type 3613DI"
+missing = ["granularity", "dye_density.dmin", "base.thickness_um"]
+
+[base]
+material = "polyester"        # "rugged polyester (PET) base"
+antihalation = "dye_layer"    # "An antihalation layer is provided between the emulsion layer and
+                              # the film base ... The dyes of this layer are removed during
+                              # processing." No black backing layer; transparent antistatic layer
+                              # on the other side.
+
+[source]
+publication = "KB-505E"
+title = "FUJICOLOR POSITIVE FILM ETERNA-CP 35mm Type 3513DI/16mm Type 3613DI"
+date = "2007-07"              # print code "SK-07-07-F1120-F9711"; PDF created 2007-06-29
+url = "https://raw.githubusercontent.com/JanLohse/spectral_film_lut/4639d121253324a91b64daac5ccda5b4f825d945/datasheets/Fuji_3513DI.pdf"
+sha256 = "ce5f63f622dc2024557b4c1f0ec018efdc0c0426eb00c3348629c05d30dfaf74"
+retrieved = "2026-11-16"
+notes = "Mirror: Fujifilm withdrew the sheet and web.archive.org refused requests on the day of retrieval. The file is Fujifilm's own PDF (metadata: Author FUJIFILM, Adobe Illustrator 8.0, title ETERNA-CP). All text is outlined: quotations are read from the rendered page."
+
+[sensitivity]
+definition = "Sensitivity: Reciprocal of exposure (ergs/cm^2) required to produce specified density"
+conditions = "Processing: Specified standardized conditions; Densitometry: Arbitrary three color densities; Density: 1.0 above minimum density"
+axis = "Relative spectral sensitivity (log)"
+figure = "p. 1, Spectral sensitivity curves"
+digitized = "vector"
+notes = "The red-sensitive layer is plotted in two pieces: 360-442 nm and 630-724 nm. The frame starts at 360 nm. The same three curves are printed for F-CP 3510 (KB-301E): the two digitizations agree within 0.0003."
+
+[dye_density]
+normalization = "not stated; 'Gray' runs between 0.92 and 1.32"
+figure = "p. 1, Spectral density curves"
+digitized = "vector"
+notes = "cyan/magenta/yellow = curves C, M, Y; midscale = the curve labelled 'Gray'. No minimum-density curve. Y ends at 683 nm. The same four curves are printed for F-CP 3510 (KB-301E): the two digitizations agree within 0.004."
+
+[curves]
+densitometry = "status_a"     # "Three color diffusion densities (status A)"
+mode = "transmission"
+exposure = "2854K tungsten light source for 1/100 second with Fuji Filter SC-41 and color correction filter"
+conditions = "In order to simulate conditions closest to practical use, exposure was made under a 2854K Tungsten light source, through CC-90Y and CC-60M print color correction filters and a Fuji SC-41 ultraviolet absorbing filter in combination. Processing was carried out under standard conditions and the three color densities (status A) were measured."
+process = "Specified standardized conditions"
+axis = "relative"             # "Exposure [log H (lux x second)]", but the axis has no numbers:
+                              # only a 0.5 bracket between two grid lines
+origin = "log_exposure 0.0 = left edge of the frame (arbitrary)"
+shift = "Curves G and B are shifted 1.0 Log H to avoid overlapping."
+# Interpretation, not printed: R is in place, G is drawn 1.0 and B 2.0
+# log H to its left. Undone, the three curves cross D = 2.0 within
+# 0.10 log H (r 3.51, g 3.42, b 3.51). curves.csv keeps them as drawn.
+plotted_offset = { r = 0.0, g = -1.0, b = -2.0 }
+figure = "p. 1, Characteristic curves"
+digitized = "vector"
+notes = "G leaves the frame at D = 4.0."
+
+[mtf]
+kind = "ctf"                  # square-wave response, not sine-wave MTF
+definition = "Contrast transfer function (CTF): Spatial frequency attenuation characteristic of amplitude relative to rectangular wave chart (However, the presented data is normalized with the amplitude of zero frequency.)"
+conditions = "Processing: Specified standardized conditions; Density: 1.0 (Visual diffuse density)"
+figure = "p. 1, Contrast transfer function (CTF)"
+digitized = "vector"
+notes = "One curve for the film. Published as a fraction (1.0 at the top grid line), written in percent. The grid is traced by hand: axes are least-squares fits through all grid lines, which sit up to 0.012 decade (x) and 0.007 decade (y) off them. The same curve is printed for F-CP 3510 (KB-301E)."
+
+[printing]
+# "Printing / Image", p. 2: prints from Fujicolor motion picture
+# negative film (processed UL bleach) on an additive printer such as
+# Bell & Howell Model C
+light_source = "1000W, DC70V"
+filters = "Fuji Filter SC41 + Heat-absorbing Filter No.2043"
+printer_speed = "55m/min (180ft/min)"
+printer_settings = [
+    { light = "red", trimmer = 13, tape = 25, nd_filter = 0.50 },
+    { light = "green", trimmer = 13, tape = 25, nd_filter = 0.55 },
+    { light = "blue", trimmer = 13, tape = 25, nd_filter = 0.90 },
+]
+# "Aim Print Density": Status A densities of an 18% reflectance gray
+# card, normally exposed on the negative and printed. "(The aim
+# density values are based on the assumption that the film will be
+# projected with a xenon lamp projector.)"
+aim_density = { r = 1.10, g = 1.05, b = 1.05 }
+sound_track = "The sound track density of color positive film usually ranges from 1.1 to 1.6 when measured at a wavelength of 800nm."

@@ -1,0 +1,12 @@
+name = "Portra 400 on Supra Endura"
+description = "Kodak Portra 400 enlarged onto Supra Endura, the punchier Endura of the 2000s"
+
+[film]
+stock = "kodak_portra_400"
+format = "135"
+
+[transfer]
+light = "enlarger"
+
+[print]
+stock = "kodak_supra_endura"

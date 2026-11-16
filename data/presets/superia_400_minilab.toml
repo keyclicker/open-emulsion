@@ -1,0 +1,14 @@
+name = "Superia X-TRA 400, minilab"
+description = "Fujicolor Superia X-TRA 400 scanned narrow-band and printed by laser on Crystal Archive DPII: the drugstore print"
+
+[film]
+stock = "fuji_superia_xtra_400"
+format = "135"
+
+[transfer]
+kind = "scan"
+scanner = "arriscan"
+light = "enlarger"
+
+[print]
+stock = "fuji_crystal_archive_dpii"

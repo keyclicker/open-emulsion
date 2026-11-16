@@ -1,0 +1,49 @@
+id = "kodak_royal_generations"
+name = "Kodak Royal Generations Paper"
+manufacturer = "kodak"
+kind = "paper"
+process = "RA-4"              # "Process RA-4 or ... Process RA-2SM"
+missing = ["mtf", "granularity", "base.material", "base.thickness_um", "dye_density.dmin", "dye_density.midscale"]
+description = "color negative paper for making color prints from color negatives ... designed to work well in both optical and digital imaging systems. It replaces KODAK EKTACOLOR ROYAL VII, VIII and IX Paper."
+
+[base]
+surfaces = ["F", "N"]
+notes = "'easily identified by its thicker support'; no thickness is printed"
+
+[source]
+publication = "E-7009"
+title = "KODAK ROYAL Generations Paper"
+date = "2003-06"              # cover "September 2002"; back page "Revised 6-03"
+url = "https://125px.com/docs/unsorted/kodak/e7009.pdf"
+sha256 = "03a6f91cb07feeb9eb174414861f76689d64898da40c361b81fbb7c558e4a3c3"
+retrieved = "2026-11-16"
+notes = "Mirror (125px.com): kodak.com no longer hosts the publication and web.archive.org refused requests on the day of retrieval. Only revision found."
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (ergs/cm^2) required to produce specified density"
+conditions = "Process: RA-4"
+figure = "p. 5, Spectral Sensitivity Curves"
+digitized = "vector"
+notes = "r = cyan-forming, g = magenta-forming, b = yellow-forming layer. Neither the density of the definition nor the exposure time is stated. E-7020 (Ektacolor Edge, 2019) prints the same three paths."
+
+[dye_density]
+normalization = "D=1.0"       # as printed: "Process RA-4; D=1.0"; each dye peaks at 1.01
+mode = "not stated"           # axis reads "Diffuse Spectral Density"
+conditions = "Process RA-4; D=1.0"
+figure = "p. 5, Spectral Dye Density Curves"
+digitized = "vector"
+notes = "Three image dyes only; no D-min (paper base) or neutral curve. The curves start 1.4 nm inside the 400 nm frame edge, so the first sample is 402 nm."
+
+[curves]
+densitometry = "status_a"
+mode = "reflection"
+exposure = "not stated"       # the figure gives process and densitometry only
+process = "RA-4; 100 F (38 C), 45 sec"
+axis = "lux_seconds"          # absolute: "Log Exposure (lux seconds)", -4.00 to 1.00
+figure = "p. 5, Characteristic Curves"
+digitized = "vector"
+notes = "One set of curves (optical and digital exposure are not distinguished). The lines run from log H = -3.11 to -0.03."
+
+[printing]
+# "Exposure", p. 2
+starting_filter_pack = "40M + 40Y"

@@ -1,0 +1,55 @@
+id = "fuji_crystal_archive_dpii"
+name = "Fujicolor Crystal Archive Digital Paper Type DPII"
+manufacturer = "fuji"
+kind = "paper"
+process = "RA-4"              # "Fujicolor Paper Process, CP48S and CP49E or RA-4 type processes"
+missing = ["mtf", "granularity", "base.thickness_um", "dye_density.dmin", "dye_density.midscale", "curves.optical_exposure"]
+
+[base]
+material = "rc_paper"         # paper-structure diagram: "Resin coated paper"
+surfaces = ["Glossy", "Lustre", "Matte", "Silk"]
+
+[source]
+publication = "AF3-0212E5"
+title = "Product Information Bulletin: Fujicolor Crystal Archive Digital Paper Type DPII"
+date = "2022-02"              # Fujifilm Europe B.V., Technical Market Support; PDF built 2025-10
+url = "https://www.originalphotopaper.com/wp-content/uploads/2025/10/PIB-DPII.pdf"
+sha256 = "bae4f0313f2fd820f75ca6cf43fca8149e5ef946aa9a26eb9f6e6daaf167b09a"
+retrieved = "2026-11-16"
+notes = "Current revision. Carries spectral dye density and spectral sensitivity charts (images), no characteristic curves: those and the sensitivity come from the first edition, AF3-212E."
+
+[sensitivity]
+definition = "Sensitivity equals the reciprocal of the exposure (J/cm2) required to produce a specified density."
+conditions = "Process: CP-48S; Densitometry: Status A; Density: 1.0 above Dmin"
+axis = "Relative Sensitivity; logarithmic, no numbers: a 1.0 bracket between two grid lines"
+origin = "0.0 = lowest grid line (lower end of the 1.0 bracket), arbitrary"
+figure = "AF3-212E p. 4, 16. Spectral sensitivity curves"
+digitized = "vector"
+source = { publication = "AF3-212E", date = "2005-10", url = "https://www.fujifilm.it/aree/prodotti/cartaFotografica/pdf/Crystal%20Archive%20Paper%20DP%20II%20-%20%20AF3-212E.pdf", sha256 = "6549d5c8895be57b33b80f14cd6a2aae47ec09693f003438bff14fbf1819e38c" }
+notes = "Taken from the 2005 edition because the 2022 chart cannot be read as log sensitivity: its ordinate is 'Relative sensitivity' with ticks 0, 0.5, 1 and no statement of scale, and its curves (blue peak 1.2 at 487 nm, green 1.07 at 550 nm, red 0.58 at 695 nm) match the 2005 ones neither as log nor as linear values. The 2005 curves are hand-drawn Béziers; the 100 nm grid lines sit up to 0.4 nm off the fitted wavelength axis. Peaks: blue 2.18 at 480 nm, green 1.69 at 550 nm, red 0.41 at 708 nm."
+
+[dye_density]
+normalization = "not stated; each dye peaks at 1.0"
+mode = "reflection"           # axis: "Spectral reflection density"
+figure = "AF3-0212E5 p. 4, 12. Spectral dye density curves"
+digitized = "raster"
+notes = "Traced by colour from the embedded 715 x 495 px chart (0.57 nm and 0.003 density per pixel, strokes 6 px wide). A dye passing under another one is bridged with a straight chord (longest: yellow under cyan, 524 to 536 nm). Yellow disappears under magenta beyond 652 nm and stops there. The chart starts on the 400 nm axis line, so the first sample is 402 nm. No D-min (paper base) or neutral curve. The 2005 edition plots a different, hand-drawn set (not digitized)."
+
+[curves]
+densitometry = "status_a"
+mode = "reflection"
+exposure = "Laser Exposure"
+process = "CP-48S"
+axis = "relative"             # "Relative log H (lux-seconds)", no numbers: a 0.5 bracket between two grid lines
+origin = "log_exposure 0.0 = left edge of the frame (arbitrary)"
+figure = "AF3-212E p. 4, 15. Characteristic curves"
+digitized = "vector"
+source = { publication = "AF3-212E", date = "2005-10", url = "https://www.fujifilm.it/aree/prodotti/cartaFotografica/pdf/Crystal%20Archive%20Paper%20DP%20II%20-%20%20AF3-212E.pdf", sha256 = "6549d5c8895be57b33b80f14cd6a2aae47ec09693f003438bff14fbf1819e38c" }
+notes = "Digital (laser) exposure only: the paper is 'designed exclusively for digital output', no optical/tungsten curves exist. Hand-drawn Béziers (2 to 4 segments per curve). G (dash-dot) is drawn only above D = 0.76 and shares its path with B up to D = 2.08; below 0.76 it is hidden under B and `g` repeats `b` there. The curves are 16 years older than the main source."
+
+[printing]
+# AF3-0212E5, "16. Calibration data": "LUT + Target density RGB" for
+# printers set by density (Agfa DLab, ISAG, ZBE Chromira, Durst)
+target_density_rgb = { glossy_lustre = [2.35, 2.35, 2.25], matte_silk = [2.25, 2.25, 2.15] }
+target_density_note = "All recommended Dmax values can only be reached when using high active chemistry equal to Fujifilm CPRA Digital Pro AC and Fujifilm ADM chemistry. For competitive and recycling chemistry the Dmax should be reduced with -0.10 density"
+thickness_setting = 0.24      # column "Thickness" (ISAG printers); unit not printed

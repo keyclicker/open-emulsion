@@ -1,0 +1,102 @@
+id = "fuji_pro_160ns"
+name = "Fujicolor Pro 160NS Professional"
+manufacturer = "fuji"
+kind = "negative"
+process = "C-41"              # "プロセスCN-16/CN-16Xをお勧めします．また，CN-16Q, CN-16FA, CN-16L, CN-16S, C-41 および同等の処理でも現像処理することができます"
+balance = "daylight"          # "デーライトタイプ・カラーネガフィルム"
+speed = 160                   # ISO 160/23°; tungsten 3200 K with LBB-12: 50/18°
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow"]
+
+[base]
+material = "acetate"          # rolls (120, 220): "セルローストリアセテート" (cellulose triacetate)
+thickness_um = 98             # rolls; sheets: polyester ("ポリエステル"), 175
+antihalation = "dye_layer"    # "ハレーション防止層" (antihalation layer) between base and
+                              # emulsion (film structure, p. 7); its composition is not stated
+
+[source]
+publication = "163AR109A"
+title = "FUJIFILM PRODUCT INFORMATION BULLETIN, フジカラー PRO 160 NS プロフェッショナル (FUJICOLOR PRO 160 NS Professional)"
+date = "2004-07"              # "Ref. No. 163AR109A（営技・04.7-FG（HB）・2-1）"
+url = "https://asset.fujifilm.com/www/jp/files/2024-04/6b75b1c1cb4253623fb2cd7a56ff7443/datasheet_pro160ns_01.pdf"
+sha256 = "ae7ab5a371793cba628e4ac9b2f2987db8fbf3b3d796da291e82f89795bc4468"
+retrieved = "2026-11-16"
+notes = """
+The Japanese data sheet, still served by Fujifilm; statements are \
+quoted in Japanese as printed. It lists 120, 220 and sheet sizes only. \
+The English bulletin for the export film \
+(https://www.fujifilm.com/products/professional_films/pdf/pro_160ns_datasheet.pdf, \
+gone from fujifilm.com, captured by web.archive.org on 2021-07-11) \
+could not be downloaded on the retrieval date (web.archive.org \
+answered 429), so it has not been compared with this sheet."""
+
+[layers]
+# Film structure, p. 7, top to bottom, with the image each forms
+structure = [
+    "保護層 (protective layer)",
+    "青感層（含無色イエローカプラー）: イエローネガ像 (blue-sensitive layer, colourless yellow coupler: yellow negative image)",
+    "イエローフィルター層 (yellow filter layer)",
+    "緑感層（含イエロー色マゼンタカプラー）: マゼンタネガ像および残留した着色カプラー (green-sensitive layer, yellow-coloured magenta coupler: magenta negative image and residual coloured coupler)",
+    "第 4 の感色層: 薄いマゼンタの像 (fourth colour-sensitive layer: light magenta image)",
+    "中間層 (interlayer)",
+    "赤感層（含赤色シアンカプラー）: シアンネガ像および残留した着色カプラー (red-sensitive layer, red-coloured cyan coupler: cyan negative image and residual coloured coupler)",
+    "中間層 (interlayer)",
+    "ハレーション防止層 (antihalation layer)",
+    "フィルムベース (film base)",
+]
+
+[sensitivity]
+definition = "感度：特定な濃度を得るために必要な露光量（J/cm2）の逆数"  # reciprocal of the exposure (J/cm2) required to produce a specified density
+conditions = "処理：CN-16; 濃度測定：ステータスM相当; 濃度：最小濃度＋1.0"  # process CN-16; densitometry equivalent to Status M; density 1.0 above D-min
+figure = "p. 8, 21. 分光感度曲線 (spectral sensitivity curves)"
+digitized = "vector"
+notes = """
+The axis is "比感度（対数）" (relative sensitivity, log) with no \
+numbers: only a 1.0 interval is marked. The CSV puts 0.0 on the lower \
+line of that mark and 1.0 on the upper line, so only differences are \
+meaningful. Column `c4` is the dashed "第4の感色層" curve, the fourth \
+colour-sensitive layer; it is not an image-forming record of its own \
+(see [layers]). Its artwork is the same as in the Pro 400H sheet \
+AF3-176E (476-552 nm, peak 0.42 at 520 nm in both), so it reads as a \
+schematic rather than a measurement of this film."""
+
+[dye_density]
+normalization = "中性色の被写体により与えられる濃度および最小濃度の測定例"  # example densities for a neutral subject, and minimum density
+figure = "p. 8, 23. 色素の分光濃度曲線 (spectral dye density curves)"
+digitized = "vector"
+notes = """
+Only "最小濃度" (minimum density) and "中間濃度" (mid-scale density) \
+are published; no per-dye curves. The density axis is labeled at 0.0, \
+1.0 and 2.0 only."""
+
+[curves]
+densitometry = "status_m"     # "濃度測定：ステータスM相当" (equivalent to Status M)
+exposure = "露光：デーライト，1/125秒"  # daylight, 1/125 s
+process = "CN-16"
+axis = "lux_seconds"          # "露光量 [log H (ルクス秒)]"
+figure = "p. 8, 20. 特性曲線 (characteristic curves)"
+digitized = "vector"
+notes = """
+Each curve is drawn as two Bezier segments and runs to the right edge \
+of the frame (log H 0.46). No normal-exposure point is marked."""
+
+[mtf]
+conditions = "光源：デーライト; 処理：CN-16"  # light source daylight; process CN-16
+figure = "p. 8, 22. MTF曲線 (MTF curve)"
+digitized = "vector"
+notes = """
+One curve, colour not stated, 2.5 to 95 cycles/mm. It is plotted above \
+100 % at low frequencies (118 % at 2.5 cycles/mm), as printed."""
+
+[granularity]
+rms = 3                       # "拡散 RMS 粒状度 ……3"
+definition = """
+ミクロ濃度計の測定アパーチャー：48μmφ. 試料の濃度：最小濃度＋1.0. \
+※当社測定による．なお，カラーリバーサルフィルムとは，測定条件が異なるため比較はできません．"""
+# Micro-densitometer aperture 48 µm diameter; sample density 1.0 above
+# minimum density; Fujifilm's measurement, not comparable with colour
+# reversal film.
+
+[resolving_power]
+# lines/mm, p. 7
+low_contrast = 63             # "チャートのコントラスト 1.6：1"
+high_contrast = 125           # "チャートのコントラスト 1000：1"

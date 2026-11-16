@@ -1,0 +1,99 @@
+id = "fuji_superia_premium_400"
+name = "Fujicolor Superia Premium 400"
+manufacturer = "fuji"
+kind = "negative"
+process = "C-41"              # "フィルムプロセス CN-16，CN-16X，CN-16Q，CN-16FA，CN-16L，CN-16S で行います．また，C-41 処理..."
+balance = "daylight"          # "デーライトタイプ"
+speed = 400                   # ISO 400/27°; tungsten 3200 K with LBB-12: ISO 100/21°
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow"]
+
+[base]
+material = "acetate"          # "セルローストリアセテート" (cellulose triacetate)
+thickness_um = 122            # 135
+antihalation = "dye_layer"    # "ハレーション防止層" (antihalation layer) between base and
+                              # emulsion (film structure, p. 4); its composition is not stated
+
+[source]
+publication = "013AR0324A"
+title = "FUJIFILM PRODUCT INFORMATION BULLETIN, フジカラー SUPERIA PREMIUM 400"
+date = "2009-03"              # "Ref. No. ：013AR0324A（神 Q-09.03-FP）"
+url = "https://asset.fujifilm.com/www/jp/files/2019-12/3723e0912cf7e939bb07fd982b0ff9fa/datasheet_superiapremium400_01.pdf"
+sha256 = "c0372023dca215cdfa72c75359080cbc088691921755fb365de329f302340cc4"
+retrieved = "2026-11-16"
+notes = """
+The Japanese data sheet, still served by Fujifilm (the film was sold \
+in Japan only); statements are quoted in Japanese as printed. Its \
+spectral sensitivity, spectral dye density and MTF figures are the \
+artwork of the SUPERIA X-TRA 400 [CH] sheet AF3-0217E (2006): the \
+vector paths are identical, only moved on the page. The characteristic \
+curves are this film's own."""
+
+[layers]
+# Film structure, p. 4, top to bottom, with the image each forms
+structure = [
+    "保護層 (protective layer)",
+    "無色のイエローカプラーを含む青感層: イエローネガ像 (blue-sensitive layer, colourless yellow coupler: yellow negative image)",
+    "イエローフィルター層 (yellow filter layer)",
+    "イエロー色のマゼンタカプラーを含む緑感層: マゼンタネガ像および残留した着色カプラー (green-sensitive layer, yellow-coloured magenta coupler: magenta negative image and residual coloured coupler)",
+    "中間層 (interlayer)",
+    "赤色のシアンカプラーを含む赤感層: シアンネガ像および残留した着色カプラー (red-sensitive layer, red-coloured cyan coupler: cyan negative image and residual coloured coupler)",
+    "中間層 (interlayer)",
+    "ハレーション防止層 (antihalation layer)",
+    "フィルムベース (film base)",
+]
+
+[sensitivity]
+definition = "感度：特定な濃度を得るために必要な露光量（J/cm2）の逆数"  # reciprocal of the exposure (J/cm2) required to produce a specified density
+conditions = "処理：CN-16; 濃度測定：ステータスM相当; 濃度：最小濃度＋1.0"  # process CN-16; densitometry equivalent to Status M; density 1.0 above D-min
+figure = "p. 5, 21. 分光感度曲線 (spectral sensitivity curves)"
+digitized = "vector"
+notes = """
+The axis is "比感度（対数）" (relative sensitivity, log) with no \
+numbers: only a 1.0 interval is marked. The CSV puts 0.0 on the lower \
+line of that mark and 1.0 on the upper line, so only differences are \
+meaningful. The three curves are identical \
+to those of the SUPERIA X-TRA 400 [CH] sheet AF3-0217E (same paths)."""
+
+[dye_density]
+normalization = "中性色の被写体により与えられる濃度および最小濃度の測定例"  # example densities for a neutral subject, and minimum density
+figure = "p. 5, 23. 色素の分光濃度曲線 (spectral dye density curves)"
+digitized = "vector"
+notes = """
+Only "最小濃度" (minimum density) and "中間濃度" (mid-scale density) \
+are published; no per-dye curves. Both curves are identical to those of the \
+SUPERIA X-TRA 400 [CH] sheet AF3-0217E (same paths), although the \
+characteristic curves of the two films differ."""
+
+[curves]
+densitometry = "status_m"     # "濃度測定：ステータスM相当" (equivalent to Status M)
+exposure = "露光：デーライト，1/125秒"  # daylight, 1/125 s
+process = "CN-16"
+axis = "lux_seconds"          # "露光量 [log H (ルクス秒)]"
+figure = "p. 5, 20. 特性曲線 (characteristic curves)"
+digitized = "vector"
+notes = """
+Each curve is drawn as two or three Bezier segments. No \
+normal-exposure point is marked."""
+
+[mtf]
+conditions = "光源：デーライト; 処理：CN-16"  # light source daylight; process CN-16
+figure = "p. 5, 22. MTF曲線 (MTF curve)"
+digitized = "vector"
+notes = """
+One curve, colour not stated. It is plotted above 100 % at low \
+frequencies (117 % at 3.5 cycles/mm), as printed. The grid is \
+hand-drawn: ticks sit up to 0.015 decade off a log scale on both axes \
+(least-squares axes through all printed ticks). The curve is \
+identical to that of the SUPERIA X-TRA 400 [CH] sheet AF3-0217E."""
+
+[granularity]
+rms = 4                       # "拡散 RMS 粒状度 ……4"
+definition = """
+ミクロ濃度計の測定アパーチャー：48μmφ. 試料の濃度：最小濃度＋1.0"""
+# Micro-densitometer aperture 48 µm diameter; sample density 1.0 above
+# minimum density.
+
+[resolving_power]
+# lines/mm, p. 5
+low_contrast = 50             # "チャートのコントラスト 1.6：1"
+high_contrast = 125           # "チャートのコントラスト 1000：1"

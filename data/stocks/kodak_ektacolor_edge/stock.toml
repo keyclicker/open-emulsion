@@ -1,0 +1,48 @@
+id = "kodak_ektacolor_edge"
+name = "Kodak Ektacolor Edge Paper"
+manufacturer = "kodak"
+kind = "paper"
+process = "RA-4"              # "Process RA-4 or ... Process RA-2SM"
+missing = ["mtf", "granularity", "base.material", "base.thickness_um", "dye_density.dmin", "dye_density.midscale"]
+description = "silver-halide paper for making direct digital prints from digital files, as well as optical prints from color negatives"
+
+[base]
+surfaces = ["E (fine lustre)", "F (glossy)"]
+
+[source]
+publication = "E-7020"
+title = "KODAK EKTACOLOR EDGE Paper"
+date = "2019-04"
+url = "https://business.kodakmoments.com/sites/default/files/wysiwyg/pro/paper/E7020.pdf"
+sha256 = "07651c3f0255c6a0de2be91da0cef349d8ae34bc40bfec12ea1de38f37eca7c3"
+retrieved = "2026-11-16"
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (ergs/cm^2) required to produce specified density"
+conditions = "Process: RA-4"
+figure = "p. 4, Spectral Sensitivity Curves"
+digitized = "vector"
+notes = "r = cyan-forming, g = magenta-forming, b = yellow-forming layer. Neither the density of the definition nor the exposure time is stated."
+
+[dye_density]
+normalization = "not stated; each dye peaks at 1.0"
+mode = "not stated"           # axis reads "DIFFUSE SPECTRAL DENSITY"
+conditions = "Process: RA-4"
+figure = "p. 3, Spectral Dye Density Curves"
+digitized = "vector"
+notes = "Three image dyes only; no D-min (paper base) or neutral curve. The three paths are the same drawing as in E-4070 (Endura Premier)."
+
+[curves]
+densitometry = "status_a"
+mode = "reflection"
+exposure = "not stated"       # the figure gives process and densitometry only
+process = "RA-4; 100 F (38 C), 45 sec"
+axis = "lux_seconds"          # absolute: "Log Exposure (lux seconds)", -4.00 to 1.00
+figure = "p. 3, Characteristic Curves"
+digitized = "vector"
+notes = "One set of curves (optical and digital exposure are not distinguished). The lines run from log H = -3.11 to -0.04."
+
+[printing]
+# "Exposure: optical printers", p. 2
+starting_filter_pack = "40M + 40Y"
+light_source = "Use a tungsten-halogen lamp to expose the paper. Do not use a fluorescent lamp."

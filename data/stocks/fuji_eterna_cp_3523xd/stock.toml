@@ -1,0 +1,71 @@
+id = "fuji_eterna_cp_3523xd"
+name = "Fujicolor Positive Film Eterna-CP 3523XD"
+manufacturer = "fuji"
+kind = "print_film"
+process = "ECP-2B"            # as printed: "Process ECP-2B for Eastman Color Print Film. The
+                              # process steps of prebath and rem-jet removal & rinse may be omitted."
+formats = "35mm Type 3523XD"
+missing = ["granularity", "dye_density.dmin", "base.thickness_um"]
+
+[base]
+material = "polyester"        # "The polyester (PET) safety base"
+antihalation = "dye_layer"    # from the "Film Structure" diagram: an unlabelled dark layer between
+                              # the blue-sensitive emulsion and the safety base, gone after
+                              # processing; anti-static layer on the back. Not described in words.
+
+[source]
+publication = "KB-1004E"
+title = "FUJICOLOR POSITIVE FILM ETERNA-CP 3523XD 35mm Type 3523XD"
+date = "2010-05"              # print code "SK-10-05-F1079"; PDF created 2010-10-20
+url = "https://raw.githubusercontent.com/JanLohse/spectral_film_lut/4639d121253324a91b64daac5ccda5b4f825d945/datasheets/Fuji_3523XD.pdf"
+sha256 = "83c3fd5bcd77dff2f5f50242fa1bcacbd4f4fce843adf2e0903820b98c74ccfc"
+retrieved = "2026-11-16"
+notes = "Mirror: Fujifilm withdrew the sheet and web.archive.org refused requests on the day of retrieval. The file is Fujifilm's own PDF (metadata: Author FUJIFILM, Adobe Illustrator CS3, title ETERNA-CP_3523XD). All text is outlined: quotations are read from the rendered page."
+
+[sensitivity]
+definition = "Sensitivity: Reciprocal of exposure (ergs/cm2) required to produce specified density"
+conditions = "Processing: Specified standardized conditions; Densitometry: Arbitrary three color densities; Density: 1.0 above minimum density"
+axis = "Relative Spectral Sensitivity (log)"
+figure = "p. 1, Spectral sensitivity curves"
+digitized = "vector"
+notes = "The red-sensitive layer is plotted in two pieces: 392-434 nm and 646-715 nm. Hand-traced figure: grid lines sit up to 0.5 nm (x) and 0.012 (y) off the fitted axes."
+
+[dye_density]
+normalization = "not stated; 'Gray' runs between 0.57 and 1.17"
+figure = "p. 1, Spectral density curves"
+digitized = "vector"
+notes = "cyan/magenta/yellow = curves C, M, Y; midscale = the curve labelled 'Gray'. No minimum-density curve. C is plotted from 487 nm, M up to 650 nm, Y up to 699 nm. Hand-traced figure: the 100 nm grid lines sit up to 2.2 nm off the fitted wavelength axis; the density axis uses the three evenly spaced inner lines (the frame edges labelled 0.0 and 2.0 are 0.006 and 0.024 off them)."
+
+[curves]
+densitometry = "status_a"     # "Three color diffusion densities (status A)"
+mode = "transmission"
+exposure = "2854K tungsten light source for 1/100 second with Fuji Filter SC-41 and color correction filter"
+conditions = "In order to simulate conditions closest to practical use, exposure was made under a 2854K Tungsten light source, through CC-90Y and CC-60M print color correction filters and a Fuji SC-41 ultraviolet absorbing filter in combination. Processing was carried out under standard conditions and the three color densities (status A) were measured."
+process = "Specified standardized conditions"
+axis = "relative"             # "Exposure [log H (lux x second)]", but the axis has no numbers:
+                              # only a 0.5 bracket between two grid lines
+origin = "log_exposure 0.5 = first vertical grid line (arbitrary)"
+shift = "Curves G and B are shifted 1.0 Log H to avoid overlapping."
+# Interpretation, not printed: R is in place, G is drawn 1.0 and B 2.0
+# log H to its left. Undone, the three curves cross D = 2.0 within
+# 0.16 log H (r 4.60, g 4.43, b 4.46). curves.csv keeps them as drawn.
+plotted_offset = { r = 0.0, g = -1.0, b = -2.0 }
+figure = "p. 1, Characteristic curves"
+digitized = "vector"
+notes = "Hand-traced figure: grid lines sit up to 0.024 log H and 0.015 D off the fitted axes. G leaves the frame at D = 4.5. A second figure, 'Comparison of characteristic curves', repeats these curves next to Eterna-CP 3514DI (dashed); the 3514DI curves are not digitized here."
+
+[mtf]
+kind = "ctf"                  # square-wave response, not sine-wave MTF
+definition = "Contrast transfer function (CTF): Spatial frequency attenuation characteristic of amplitude relative to rectangular wave chart (However, the presented data is normalized with the amplitude of zero frequency.)"
+conditions = "Processing : Specified Standardized Conditions; Density : 1.2 (Visual Diffuse Density)"
+figure = "p. 1, Contrast transfer function (CTF)"
+digitized = "vector"
+notes = "One curve for the film, response in percent as printed. Hand-traced figure: the response lines below 60 are far off a log scale (the 10 line by 4 pt), so the response axis is fitted through the 100 to 60 lines the curve runs through (within 0.004 decade); the frequency axis through all lines (within 0.008 decade)."
+
+[printing]
+# "Aim Print Density", p. 2: Status A densities of an 18% reflectance
+# gray card, normally exposed on the negative and printed. "(The aim
+# density values are based on the assumption that the film will be
+# projected with a xenon lamp projector.)" No printer settings table.
+aim_density = { r = 1.10, g = 1.05, b = 1.05 }
+sound_track = "The sound track density of color positive film usually ranges from 1.1 to 1.6 when measured at a wavelength of 800nm."

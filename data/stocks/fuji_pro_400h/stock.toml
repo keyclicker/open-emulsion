@@ -1,0 +1,104 @@
+id = "fuji_pro_400h"
+name = "Fujicolor Pro 400H Professional"
+manufacturer = "fuji"
+kind = "negative"
+process = "C-41"              # "Process C-41 or its equivalent, as well as Fujifilm Process CN-16"
+balance = "daylight"
+speed = 400                   # ISO 400/27°; tungsten 3200 K with Wratten 80A: 100/21°
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow"]
+
+[base]
+material = "acetate"          # "Cellulose Triacetate"
+thickness_um = 122            # 135; 120 and 220: 98
+antihalation = "dye_layer"    # "Antihalation Layer" between base and emulsion
+                              # (Film Structure, p. 7); its composition is not stated
+
+[source]
+publication = "AF3-176E"
+title = "FUJIFILM PRODUCT INFORMATION BULLETIN, FUJICOLOR PRO 400H PROFESSIONAL"
+date = "2005-01"              # "Ref. No. AF3-176E (EIGI-05.1-FG(HB) 4-1)"
+url = "https://asset.fujifilm.com/www/za/files/2019-09/d68b00b13f1b6234629342317be9cf2b/films_pro-400h_datasheet_01.pdf"
+sha256 = "9a2ca2d506cf57c7747ae5b9557d34a6102a76c009b2bb4eaedde829615205d6"
+retrieved = "2026-11-16"
+notes = """
+The Japanese data sheet 013AR0328A (2013-02, \
+https://asset.fujifilm.com/www/jp/files/2024-04/198fe31ee57628013d29171770b28218/datasheet_pro400h_01.pdf, \
+sha256 421e625bc24f9d9dfad01edc9d787f192934461e026e1c18527adc165a60229a) \
+reprints the same four figures (same artwork, stretched) and the same \
+rms and resolving power values."""
+
+[layers]
+# Film Structure, p. 7, top to bottom, with the image each forms
+structure = [
+    "Protective Layer",
+    "Blue Sensitive Layer Containing Colorless Yellow Coupler: Yellow Negative Image",
+    "Yellow Filter Layer",
+    "Green Sensitive Layer Containing Yellow Colored Magenta Coupler: Magenta Negative Image and Yellow Colored Residual Coupler",
+    "Cyan Sensitive Layer: Light Magenta Image",
+    "Interlayer",
+    "Red Sensitive Layer Containing Red Colored Cyan Coupler: Cyan Negative Image and Red Colored Residual Coupler",
+    "Interlayer",
+    "Antihalation Layer",
+    "Film Base",
+]
+
+[sensitivity]
+definition = "Sensitivity equals the reciprocal of exposure (J/cm2) required to produce a specified density."
+conditions = "Process: C-41; Densitometry: Status M; Density: 1.0 above D-min."
+figure = "p. 8, 19. Spectral Sensitivity Curves"
+digitized = "vector"
+notes = """
+The axis is "Relative Sensitivity (log)" with no numbers: only a 1.0 \
+interval is marked. The CSV puts 0.0 on the lower line of that mark \
+and 1.0 on the upper line, so only differences are meaningful. \
+Column `c4` is the dashed "Cyan Sensitive Layer" curve, the fourth \
+colour-sensitive layer; it is not an image-forming record of its own \
+(see [layers]). The same `c4` artwork (476-552 nm, peak 0.42 at \
+520 nm) is printed in the Pro 160NS, Pro 160C and Pro 800Z sheets, so \
+it reads as a schematic rather than a measurement of this film."""
+
+[dye_density]
+normalization = "Typical densities for a mid-scale neutral subject and for D-mini."
+figure = "p. 8, 21. Spectral Dye Density Curves"
+digitized = "vector"
+notes = """
+Only "Minimum Density" and "Mid-scale Density" are published; no \
+per-dye curves. The figure's grid is hand-drawn: its horizontal lines \
+sit up to 0.015 D off a regular scale (least-squares axis through all \
+five)."""
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight, 1/125 sec."
+process = "C-41"
+axis = "lux_seconds"          # "Exposure [log H (lux-seconds)]"
+figure = "p. 8, 18. Characteristic Curves"
+digitized = "vector"
+notes = """
+Each curve is drawn as two or three Bezier segments. Grid lines sit up \
+to 0.013 log H off a regular scale (least-squares axis through all 11 \
+ticks). No normal-exposure point is marked."""
+
+[mtf]
+conditions = "Exposure: Daylight; Process: C-41"
+figure = "p. 8, 20. MTF Curve"
+digitized = "vector"
+notes = """
+One curve, colour not stated. It is plotted above 100 % at low \
+frequencies (111 % at 3 cycles/mm), as printed. The frequency ticks \
+(1, 5, 10, 20, 50, 100, 200) are hand-drawn and sit up to 0.026 decade \
+(6 % in frequency) off a log scale; the axis is the least-squares fit \
+through all seven."""
+
+[granularity]
+rms = 4                       # "Diffuse RMS Granularity Value ..... 4"
+definition = """
+Micro-Densitometer Measurement Aperture: 48 µm in diameter. \
+Sample Density: +1.0 above minimum density. \
+Based on Fujifilm measurements. Due to difference in measurement \
+conditions, comparison with color reversal film is not possible."""
+
+[resolving_power]
+# lines/mm, p. 7
+low_contrast = 50             # "Test-Object Contrast: 1.6:1"
+high_contrast = 125           # "Test-Object Contrast: 1000:1"

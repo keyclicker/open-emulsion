@@ -1,0 +1,55 @@
+id = "kodak_supra_endura"
+name = "Kodak Professional Supra Endura Paper"
+manufacturer = "kodak"
+kind = "paper"
+process = "RA-4"
+missing = ["mtf", "granularity", "base.thickness_um", "dye_density.dmin", "dye_density.midscale"]
+description = "slightly higher contrast and color saturation ... for portrait, candid, event, high-key, and commercial applications; rolls discontinued by year end 2009"
+
+[base]
+material = "rc_paper"         # "fast, resin-coated multilayer papers"
+surfaces = ["E (fine lustre)", "F (glossy)", "N (matt)"]
+
+[source]
+publication = "E-4021"
+title = "KODAK PROFESSIONAL PORTRA ENDURA Paper and KODAK PROFESSIONAL SUPRA ENDURA Paper"
+date = "2009-09"
+url = "https://125px.com/docs/paper/kodak/e4021-200909.pdf"
+sha256 = "dd55cff68cb3098dae4276ce3789ea5598c7a9a8ed0188625c99609e7a9ba73e"
+retrieved = "2026-11-16"
+notes = "Mirror (125px.com): kodak.com no longer hosts the publication and web.archive.org refused requests on the day of retrieval. Last revision found ('Revised 9-09'); it covers both papers."
+
+[sensitivity]
+definition = "Sensitivity = reciprocal of exposure (erg/cm^2) required to produce specified density"
+conditions = "Effective Exposure: 0.5 sec; Process: RA-4"
+figure = "p. 8, Spectral-Sensitivity Curves"
+digitized = "vector"
+notes = "One figure for Portra Endura and Supra Endura. r = cyan-forming, g = magenta-forming, b = yellow-forming layer. The density of the definition is not stated."
+
+[dye_density]
+normalization = "not stated; each dye peaks at 1.0"
+mode = "not stated"           # axis reads "DIFFUSE SPECTRAL DENSITY"
+conditions = "Process: RA-4"
+figure = "p. 8, Spectral-Dye-Density Curves"
+digitized = "vector"
+notes = "One figure for Portra Endura and Supra Endura. Three image dyes only; no D-min (paper base) or neutral curve."
+
+[curves]
+densitometry = "status_a"
+mode = "reflection"
+exposure = "0.5 second"       # light source not stated
+process = "RA-4, 95F (35C), 45 sec"
+axis = "lux_seconds"          # absolute: "LOG EXPOSURE (lux-seconds)"
+figure = "p. 7, Characteristic Curves: KODAK PROFESSIONAL SUPRA ENDURA Paper"
+digitized = "vector"
+notes = "One set of curves (optical and digital exposure are not distinguished). The figure's '-1.0' tick and label sit 15 pt (0.25 log H) to the right of where the frame (-3.0 to 0.0) and the '-2.0' tick put them, in the 2008 revision as well: the axis is fitted to the frame and the '-2.0' tick, the '-1.0' tick is ignored. Plotted as 19 pieces per curve, one per 0.15 log H."
+
+[printing]
+# "White-Light Exposure Method", p. 3 (both papers)
+starting_filter_pack = "65M + 55Y"
+# "Tricolor Exposure Method", p. 4: KODAK WRATTEN Gelatin Filters
+# No. 25, 99, 47B; "Times for an Aperture Setting of f/8 (8x
+# Enlargement of a KODAK PROFESSIONAL PORTRA Film Negative)", Photo
+# Enlarger Lamp No. 212 or No. 302
+tricolor_exposure_s = { red = 2.2, green = 2.3, blue = 3.5 }
+calibration = "CIS-235, calibration routines for SUPRA ENDURA Paper (digital printers)"

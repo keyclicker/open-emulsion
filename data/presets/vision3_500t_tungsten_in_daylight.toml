@@ -1,0 +1,11 @@
+name = "Vision3 500T in daylight, 85 filter"
+description = "Tungsten film shot outdoors through a Wratten 85, the standard practice: daylight corrected on the lens, printed on 2383"
+
+[film]
+stock = "kodak_vision3_500t_5219"
+format = "super35"
+light = "d55"
+filter = "85"
+
+[print]
+stock = "kodak_vision_2383"

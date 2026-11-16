@@ -1,0 +1,100 @@
+id = "fuji_pro_800z"
+name = "Fujicolor Pro 800Z Professional"
+manufacturer = "fuji"
+kind = "negative"
+process = "C-41"              # "Process CN-41 [sic] or its equivalent, as well as Fujifilm Process CN-16"
+balance = "daylight"
+speed = 800                   # ISO 800/30°; tungsten 3200 K with Wratten 80A: 200/24°
+missing = ["dye_density.cyan", "dye_density.magenta", "dye_density.yellow"]
+
+[base]
+material = "acetate"          # "Cellulose Triacetate"
+thickness_um = 122            # 135; 120 and 220: 98
+antihalation = "dye_layer"    # "Antihalation Layer" between base and emulsion
+                              # (Film Structure, p. 7); its composition is not stated
+
+[source]
+publication = "AF3-177E"
+title = "FUJIFILM PRODUCT INFORMATION BULLETIN, FUJICOLOR PRO 800Z PROFESSIONAL"
+date = "2005-01"              # "Ref. No. AF3-177E (EIGI-05.1-FG(HB) 4-1)"
+url = "https://juneleung.github.io/filmdoc/fuji/pro_800z_datasheet.pdf"
+sha256 = "e69f128f613211cbb4e7069976457eb838218898f13fedaf50a1702854e0802b"
+retrieved = "2026-11-16"
+notes = """
+Fujifilm's data sheet under its fujifilm.com file name, downloaded \
+from a third-party mirror: fujifilm.com no longer serves it and \
+web.archive.org was unreachable on the retrieval date."""
+
+[layers]
+# Film Structure, p. 7, top to bottom, with the image each forms
+structure = [
+    "Protective Layer",
+    "Blue Sensitive Layer Containing Colorless Yellow Coupler: Yellow Negative Image",
+    "Yellow Filter Layer",
+    "Green Sensitive Layer Containing Yellow Colored Magenta Coupler: Magenta Negative Image and Yellow Colored Residual Coupler",
+    "Cyan Sensitive Layer: Light Magenta Image",
+    "Interlayer",
+    "Red Sensitive Layer Containing Red Colored Cyan Coupler: Cyan Negative Image and Red Colored Residual Coupler",
+    "Interlayer",
+    "Antihalation Layer",
+    "Film Base",
+]
+
+[sensitivity]
+definition = "Sensitivity equals the reciprocal of the exposure (J/cm2) required to produce a specified density."
+conditions = "Process: C-41; Densitometry: Status M; Density: 1.0 above D-min."
+figure = "p. 8, 19. Spectral Sensitivity Curves"
+digitized = "vector"
+notes = """
+The axis is "Relative Sensitivity (log)" with no numbers: only a 1.0 \
+interval is marked. The CSV puts 0.0 on the lower line of that mark \
+and 1.0 on the upper line, so only differences are meaningful. \
+Column `c4` is the dashed "Cyan Sensitive Layer" curve, the fourth \
+colour-sensitive layer; it is not an image-forming record of its own \
+(see [layers]). Its artwork is the same as in the Pro 400H sheet \
+AF3-176E (476-552 nm, peak 0.42 at 520 nm), so it reads as a \
+schematic rather than a measurement of this film."""
+
+[dye_density]
+normalization = "Typical densities for a mid-scale neutral subject and for D-mini."
+figure = "p. 8, 21. Spectral Dye Density Curves"
+digitized = "vector"
+notes = """
+Only "Minimum Density" and "Mid-scale Density" are published; no \
+per-dye curves. The figure's grid is hand-drawn: its \
+horizontal lines sit up to 0.014 D off a regular scale (least-squares \
+axis through all five)."""
+
+[curves]
+densitometry = "status_m"
+exposure = "Daylight, 1/125 sec."
+process = "C-41"
+axis = "lux_seconds"          # "Exposure [log H (lux-seconds)]"
+figure = "p. 8, 18. Characteristic Curves"
+digitized = "vector"
+notes = """
+Each curve is drawn as two or three Bezier segments. No \
+normal-exposure point is marked."""
+
+[mtf]
+conditions = "Exposure: Daylight; Process: C-41"
+figure = "p. 8, 20. MTF Curve"
+digitized = "vector"
+notes = """
+One curve, colour not stated. It is plotted above 100 % at low \
+frequencies (114 % at 3 cycles/mm), as printed. The frequency ticks \
+are hand-drawn and sit up to 0.025 decade (6 % in frequency) off a log \
+scale; the axis is the least-squares fit through all seven."""
+
+[granularity]
+rms = 5                       # "Diffuse RMS Granularity Value ..... 5"
+definition = """
+Micro-Densitometer Measurement Aperture: 48 µm in diameter. \
+Sample Density: +1.0 above minimum density. \
+Based on Fujifilm measurements. Due to difference in measurement \
+conditions, comparison with color reversal film is not possible."""
+
+[resolving_power]
+# lines/mm, p. 7
+low_contrast = 50             # "Test-Object Contrast: 1.6:1"
+high_contrast = 115           # "Test-Object Contrast: 1000:1"
