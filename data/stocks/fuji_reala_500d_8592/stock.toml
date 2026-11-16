@@ -64,6 +64,7 @@ lux-second axis, and 0.3 log H less of their upper end. The manual's \
 scale is used: it is the later publication."""
 
 [mtf]
+kind = "ctf"                  # square-wave response, not sine-wave MTF
 definition = """
 Contrast transfer function: "Spatial frequency attenuation \
 characteristic of amplitude relative to rectangular wave chart. \

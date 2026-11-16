@@ -56,6 +56,34 @@ impl Sharpness {
 
         optical * chemical
     }
+
+    /// The modelled response to a square wave of `cycles_per_mm`
+    /// (contrast transfer function), by Coltman's series over the odd
+    /// harmonics: `(4/π)·Σ (−1)ᵏ·M((2k+1)·f) / (2k+1)`.
+    pub fn ctf(&self, cycles_per_mm: f64) -> f64 {
+        /// Harmonics past this frequency carry nothing.
+        const CUTOFF: f64 = 2000.0;
+
+        let harmonics = (CUTOFF / cycles_per_mm).ceil() as usize;
+        let sum: f64 = (0..harmonics)
+            .map(|k| {
+                let order = (2 * k + 1) as f64;
+                let sign = if k % 2 == 0 { 1.0 } else { -1.0 };
+                sign * self.mtf(order * cycles_per_mm) / order
+            })
+            .sum();
+
+        4.0 / std::f64::consts::PI * sum
+    }
+
+    /// The response a datasheet would plot: to a sine wave, or to a
+    /// square wave.
+    pub fn response(&self, cycles_per_mm: f64, square_wave: bool) -> f64 {
+        match square_wave {
+            true => self.ctf(cycles_per_mm),
+            false => self.mtf(cycles_per_mm),
+        }
+    }
 }
 
 /// Result of fitting a stock's three MTF curves.
@@ -83,11 +111,12 @@ const INHIBITION: (f64, f64) = (0.0, 0.5);
 /// arbitrary one.
 const INHIBITION_PRIOR: f64 = 0.01;
 
-/// Fit [`Sharpness`] to published MTF curves (percent vs cycles/mm).
+/// Fit [`Sharpness`] to published sharpness curves (percent vs
+/// cycles/mm): sine-wave MTF, or square-wave CTF if `square_wave`.
 ///
 /// The diffusion length is shared by the three records: it is one
 /// chemical species diffusing through one gelatin pack.
-pub fn fit_sharpness(mtf: &[Curve; 3]) -> SharpnessFit {
+pub fn fit_sharpness(mtf: &[Curve; 3], square_wave: bool) -> SharpnessFit {
     // Published samples, as (record, frequency, log10 response)
     let samples: Vec<(usize, f64, f64)> = mtf
         .iter()
@@ -122,7 +151,7 @@ pub fn fit_sharpness(mtf: &[Curve; 3]) -> SharpnessFit {
     let residuals = |p: &[f64]| -> Vec<f64> {
         let records = unpack(p);
         let fit = samples.iter().map(|&(k, f, log_response)| {
-            records[k].mtf(f).max(1e-6).log10() - log_response
+            records[k].response(f, square_wave).max(1e-6).log10() - log_response
         });
         let prior = records.iter().map(|r| INHIBITION_PRIOR * r.inhibition);
 
@@ -149,7 +178,7 @@ pub fn fit_sharpness(mtf: &[Curve; 3]) -> SharpnessFit {
     let errors: Vec<f64> = samples
         .iter()
         .map(|&(k, f, log_response)| {
-            records[k].mtf(f).max(1e-6).log10() - log_response
+            records[k].response(f, square_wave).max(1e-6).log10() - log_response
         })
         .collect();
     let rms_log =
@@ -414,13 +443,30 @@ mod tests {
             curve.x.iter().map(|x| 10f64.powf(*x)).zip(curve.y.iter().copied()),
         );
 
-        let fit = fit_sharpness(&[curve.clone(), curve.clone(), curve]);
+        let fit = fit_sharpness(&[curve.clone(), curve.clone(), curve], false);
 
         assert!(fit.rms_log < 2e-3, "rms {}", fit.rms_log);
         for f in [5.0, 20.0, 60.0] {
             let error = fit.records[1].mtf(f) / truth.mtf(f) - 1.0;
             assert!(error.abs() < 0.01, "{f} c/mm: {error}");
         }
+    }
+
+    #[test]
+    fn square_waves_come_through_stronger_than_sines() {
+        let sharpness = Sharpness {
+            core_weight: 0.6,
+            core_um: 3.0,
+            tail_um: 10.0,
+            inhibition: 0.0,
+            diffusion_um: 20.0,
+        };
+
+        // Both start at 1; where the third harmonic is gone, a square
+        // wave keeps 4/π of its fundamental
+        assert!((sharpness.ctf(0.5) - 1.0).abs() < 2e-3);
+        let ratio = sharpness.ctf(60.0) / sharpness.mtf(60.0);
+        assert!((ratio - 4.0 / std::f64::consts::PI).abs() < 0.01, "{ratio}");
     }
 
     #[test]

@@ -63,6 +63,7 @@ given. The manual does not define camera stop 0.0; it is recorded as \
 the normal-exposure point."""
 
 [mtf]
+kind = "ctf"                  # square-wave response, not sine-wave MTF
 definition = """
 Contrast transfer function: "Spatial frequency attenuation \
 characteristic of amplitude relative to rectangular wave chart. \

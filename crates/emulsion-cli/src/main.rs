@@ -218,20 +218,24 @@ fn render_gpu(plan: &Plan, input: &Image) -> Result<Image> {
 
 /// The recipe a render runs: preset or file, then flags on top.
 fn recipe(library: &Library, args: &RenderArgs) -> Result<Recipe> {
-    let text = match (&args.preset, &args.recipe) {
-        (Some(name), _) => Recipe::preset(library, name)?.to_toml(),
-        (_, Some(path)) => std::fs::read_to_string(path)
-            .with_context(|| format!("reading {}", path.display()))?,
+    let base = match (&args.preset, &args.recipe) {
+        (Some(name), _) => Recipe::preset(library, name)?,
+        (_, Some(path)) => {
+            let text = std::fs::read_to_string(path)
+                .with_context(|| format!("reading {}", path.display()))?;
+            Recipe::parse(&path.display().to_string(), &text)?
+        }
         (None, None) => {
             let film = args.film.as_deref().context(
                 "name a look: --preset, --recipe, or at least --film",
             )?;
-            Recipe::new(film, "kodak_vision_2383").to_toml()
+            Recipe::new(film, "kodak_vision_2383")
         }
     };
 
-    // Overrides edit the TOML tree, so every field is reachable
-    let mut tree: toml::Table = text.parse().context("parsing the recipe")?;
+    // Overrides edit the recipe as a TOML tree with every field
+    // written out, so each is reachable and its type is known
+    let mut tree: toml::Table = base.to_toml().parse()?;
 
     let mut overrides = args.overrides.clone();
     if let Some(film) = &args.film {
@@ -255,27 +259,31 @@ fn recipe(library: &Library, args: &RenderArgs) -> Result<Recipe> {
     Ok(Recipe::parse("recipe", &text)?)
 }
 
-/// Set `a.b.c` in a TOML tree. The value is parsed as TOML if it
-/// parses (numbers, arrays), and taken as a string otherwise.
+/// Set field `a.b` of a recipe tree, keeping the field's type: text
+/// stays text even when it looks like a number (`film.format=70`).
 fn set(tree: &mut toml::Table, key: &str, value: &str) -> Result<()> {
-    let value = format!("v = {value}")
-        .parse::<toml::Table>()
-        .ok()
-        .and_then(|mut table| table.remove("v"))
-        .unwrap_or_else(|| toml::Value::String(value.to_owned()));
+    let unknown = || format!("no recipe field {key:?}");
 
     let mut path: Vec<&str> = key.split('.').collect();
-    let leaf = path.pop().context("empty key")?;
+    let leaf = path.pop().with_context(unknown)?;
 
     let mut table = tree;
     for part in path {
         table = table
-            .entry(part)
-            .or_insert_with(|| toml::Value::Table(toml::Table::new()))
-            .as_table_mut()
-            .with_context(|| format!("{part:?} in {key:?} is not a table"))?;
+            .get_mut(part)
+            .and_then(toml::Value::as_table_mut)
+            .with_context(unknown)?;
     }
-    table.insert(leaf.to_owned(), value);
+    let field = table.get_mut(leaf).with_context(unknown)?;
+
+    *field = match field {
+        toml::Value::String(_) => toml::Value::String(value.to_owned()),
+        _ => format!("v = {value}")
+            .parse::<toml::Table>()
+            .ok()
+            .and_then(|mut parsed| parsed.remove("v"))
+            .with_context(|| format!("{key}: cannot read {value:?}"))?,
+    };
 
     Ok(())
 }

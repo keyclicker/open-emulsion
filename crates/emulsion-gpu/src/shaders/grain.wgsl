@@ -19,7 +19,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     let amount = at(source, pixel);
     let sigma = sample_lut(amount);
-    let grainy = max(amount + sigma * at(noise, pixel), vec3(0.0));
+
+    // Keep the mean transmittance, which is what a densitometer reads
+    let shift = 0.5 * LN_10 * sigma * sigma;
+    let grainy = max(amount + sigma * at(noise, pixel) + shift, vec3(0.0));
 
     textureStore(output, pixel, vec4(grainy, 1.0));
 }

@@ -27,6 +27,18 @@ pub const ENCODING_SRGB: u32 = 1;
 /// `Encoding::Gamma` in `print.wgsl`.
 pub const ENCODING_GAMMA: u32 = 2;
 
+/// `render::see`, `respond` and `view` in one pass of `print.wgsl`.
+pub const STAGE_ALL: u32 = 0;
+
+/// `render::see` alone.
+pub const STAGE_SEE: u32 = 1;
+
+/// `render::respond` alone.
+pub const STAGE_RESPOND: u32 = 2;
+
+/// `render::view` alone.
+pub const STAGE_VIEW: u32 = 3;
+
 /// A channel triple as a `vec4`.
 pub fn vec4(pixel: Pixel) -> Vec4 {
     [pixel[0], pixel[1], pixel[2], 0.0]
@@ -146,13 +158,16 @@ pub struct Print {
     pub direct: u32,
     pub encoding: u32,
     pub exponent: f32,
+    /// One of the `STAGE_*` constants.
+    pub stage: u32,
+    pub pad: [u32; 3],
     /// The negative, then the print.
     pub stacks: [Stack; 2],
 }
 
 impl Print {
-    /// The positive stage of `plan`.
-    pub fn new(plan: &Plan) -> Self {
+    /// Step `stage` (a `STAGE_*` constant) of the positive of `plan`.
+    pub fn new(plan: &Plan, stage: u32) -> Self {
         let negative = stack(&plan.negative, &plan.transfer);
 
         let (to_rgb, flare, direct, positive) = match &plan.positive {
@@ -179,6 +194,8 @@ impl Print {
             direct,
             encoding,
             exponent: exponent as f32,
+            stage,
+            pad: [0; 3],
             stacks: [negative, positive],
         }
     }

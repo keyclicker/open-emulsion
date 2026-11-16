@@ -145,9 +145,14 @@ pub struct Plan {
     /// How the negative is seen: per channel, weights over wavelength
     /// summing to 1 (printer light × print sensitivity, or scanner).
     pub transfer: [Bands; 3],
+    /// Scatter of that light in the print stock; empty when there is
+    /// no print, or pixels are too coarse to show it.
+    pub print_scatter: Vec<Lobe>,
     /// What each channel makes of the log10 transmittance it sees:
     /// a print dye amount or a scene exposure.
     pub response: Lut,
+    /// Grain of the print stock, if it has any on record.
+    pub print_grain: Option<GrainPlan>,
     /// The positive.
     pub positive: Positive,
 
@@ -210,20 +215,21 @@ impl Plan {
         let sharpness = sharpness_of(library, &stock)?;
         let develop = Development::new(recipe, &film, sharpness, axis_offset);
 
-        let (transfer, response, positive) = positive_stage(
+        let stage = positive_stage(
             library,
             recipe,
             output,
             &observer,
             &film,
             axis_offset,
+            pixel_um,
         )?;
 
         Ok(Self {
             pixel_um,
             input_to_xyz,
             exposure,
-            scatter: scatter_lobes(recipe, sharpness, pixel_um),
+            scatter: scatter_lobes(recipe.film.scatter, sharpness, pixel_um),
             halation: halation_plan(recipe, &stock, pixel_um),
             develop: develop.first,
             develop_corrected: develop.corrected,
@@ -232,11 +238,19 @@ impl Plan {
                 let px = um / pixel_um;
                 if px < MIN_SIGMA_PX { 0.0 } else { px as f32 }
             }),
-            grain: grain_plan(library, recipe, &stock, &film, pixel_um)?,
+            grain: grain_plan(
+                recipe.film.grain,
+                recipe.film.seed,
+                grain_of(library, &stock, &film)?,
+                &film,
+                pixel_um,
+            ),
             negative: layers(&film),
-            transfer,
-            response,
-            positive,
+            transfer: stage.transfer,
+            print_scatter: stage.scatter,
+            response: stage.response,
+            print_grain: stage.grain,
+            positive: stage.positive,
             encoding: output.encoding,
         })
     }
@@ -339,34 +353,35 @@ pub fn sharpness_of(
     library: &Library,
     stock: &Stock,
 ) -> Result<Option<[Sharpness; 3]>, Error> {
-    if let Some(mtf) = &stock.mtf {
-        return Ok(Some(fit_sharpness(mtf).records));
-    }
+    let fitted = |stock: &Stock| {
+        stock.mtf.as_ref().map(|mtf| {
+            fit_sharpness(mtf, stock.meta.mtf.square_wave()).records
+        })
+    };
 
-    match &stock.model.mtf_donor {
-        Some(donor) => {
-            let donor = Stock::load(library, donor)?;
-            Ok(donor.mtf.as_ref().map(|mtf| fit_sharpness(mtf).records))
-        }
-        None => Ok(None),
+    match (&stock.mtf, &stock.model.mtf_donor) {
+        (Some(_), _) => Ok(fitted(stock)),
+        (None, Some(donor)) => Ok(fitted(&Stock::load(library, donor)?)),
+        (None, None) => Ok(None),
     }
 }
 
-/// Scatter lobes in pixels. Empty if nothing would be visible.
+/// Scatter lobes in pixels, `amount` times as wide as fitted. Empty
+/// if nothing would be visible.
 fn scatter_lobes(
-    recipe: &Recipe,
+    amount: f64,
     sharpness: Option<[Sharpness; 3]>,
     pixel_um: f64,
 ) -> Vec<Lobe> {
     let Some(records) = sharpness else {
         return Vec::new();
     };
-    if recipe.film.scatter <= 0.0 {
+    if amount <= 0.0 {
         return Vec::new();
     }
 
     let to_px = |um: f64| {
-        let px = um * recipe.film.scatter / pixel_um;
+        let px = um * amount / pixel_um;
         if px < MIN_SIGMA_PX { 0.0 } else { px as f32 }
     };
 
@@ -514,36 +529,31 @@ impl Development {
     }
 }
 
-/// Grain for this pixel size.
+/// A stock's grain for this pixel size, `amount` times as published.
 fn grain_plan(
-    library: &Library,
-    recipe: &Recipe,
-    stock: &Stock,
-    film: &Emulsion,
+    amount: f64,
+    seed: u32,
+    grain: Option<Grain>,
+    emulsion: &Emulsion,
     pixel_um: f64,
-) -> Result<Option<GrainPlan>, Error> {
-    if recipe.film.grain <= 0.0 {
-        return Ok(None);
-    }
-    let Some(grain) = grain_of(library, stock, film)? else {
-        return Ok(None);
-    };
+) -> Option<GrainPlan> {
+    let grain = grain.filter(|_| amount > 0.0)?;
 
     // Selwyn: σ·√area is constant, down to the size of the clouds
     let aperture = std::f64::consts::PI * (APERTURE_UM / 2.0).powi(2);
-    let scale = recipe.film.grain * (aperture / (pixel_um * pixel_um)).sqrt();
+    let scale = amount * (aperture / (pixel_um * pixel_um)).sqrt();
 
-    let top = film.curves.iter().map(Curve::max).fold(f64::MIN, f64::max);
+    let top = emulsion.curves.iter().map(Curve::max).fold(f64::MIN, f64::max);
     let sigma = Lut::from_fn(0.0, top, |amount| {
         std::array::from_fn(|k| scale * grain.sigma[k].eval(amount, Edge::Hold))
     });
 
     let blur = grain.cloud_um / pixel_um;
-    Ok(Some(GrainPlan {
+    Some(GrainPlan {
         sigma,
         blur: if blur < 2.0 * MIN_SIGMA_PX { 0.0 } else { blur as f32 },
-        seed: recipe.film.seed,
-    }))
+        seed,
+    })
 }
 
 /// A stock's granularity: measured curves, a donor's curves scaled,
@@ -611,6 +621,21 @@ const STRAIGHT_LINE: (f64, f64) = (0.3, 0.9);
 /// Neutral exposures sampled to calibrate a scanner against a print.
 const NEUTRAL_STEPS: usize = 512;
 
+/// Everything after the negative.
+struct PositiveStage {
+    transfer: [Bands; 3],
+    scatter: Vec<Lobe>,
+    response: Lut,
+    grain: Option<GrainPlan>,
+    positive: Positive,
+}
+
+/// Seed of the print's grain, given the film's: the two patterns must
+/// not coincide.
+fn print_seed(film_seed: u32) -> u32 {
+    film_seed ^ 0x7072_696e
+}
+
 /// The transfer weights, the response table and the positive.
 fn positive_stage(
     library: &Library,
@@ -619,7 +644,8 @@ fn positive_stage(
     observer: &Observer,
     film: &Emulsion,
     axis_offset: f64,
-) -> Result<([Bands; 3], Lut, Positive), Error> {
+    pixel_um: f64,
+) -> Result<PositiveStage, Error> {
     let scanned = match recipe.transfer.kind.as_str() {
         "optical" => false,
         "scan" => true,
@@ -694,8 +720,13 @@ fn positive_stage(
         };
         let to_rgb = exposure_to_rgb(library, output, observer, film)?;
 
-        let weights = scanner.products.each_ref().map(Spectrum::to_f32);
-        return Ok((weights, response, Positive::Direct { to_rgb }));
+        return Ok(PositiveStage {
+            transfer: scanner.products.each_ref().map(Spectrum::to_f32),
+            scatter: Vec::new(),
+            response,
+            grain: None,
+            positive: Positive::Direct { to_rgb },
+        });
     }
 
     // ----------------------------------------------------------------
@@ -760,10 +791,23 @@ fn positive_stage(
         }
     };
 
-    let weights = eyes.products.each_ref().map(Spectrum::to_f32);
-    let positive = view.positive(&print, output, recipe);
+    // A contact print is the size of the negative: the print stock's
+    // structure is on the same scale. Paper sheets publish none.
+    let sharpness = sharpness_of(library, &print_stock)?;
 
-    Ok((weights, response, positive))
+    Ok(PositiveStage {
+        transfer: eyes.products.each_ref().map(Spectrum::to_f32),
+        scatter: scatter_lobes(recipe.print.scatter, sharpness, pixel_um),
+        response,
+        grain: grain_plan(
+            recipe.print.grain,
+            print_seed(recipe.film.seed),
+            grain_of(library, &print_stock, &print)?,
+            &print,
+            pixel_um,
+        ),
+        positive: view.positive(&print, output, recipe),
+    })
 }
 
 /// A response table through samples along the film's neutral scale:

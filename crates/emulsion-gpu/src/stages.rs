@@ -380,19 +380,44 @@ impl Session<'_> {
 
     /// Dye amounts of the negative → encoded output RGB.
     pub fn print(&mut self, plan: &Plan, negative: GpuImage) -> GpuImage {
-        let params = self.uniform(&params::Print::new(plan));
+        // Nothing spatial in the print stock: one pass does it all
+        if plan.print_scatter.is_empty() && plan.print_grain.is_none() {
+            return self.print_pass(plan, negative, params::STAGE_ALL);
+        }
+
+        let mut seen = self.print_pass(plan, negative, params::STAGE_SEE);
+        if !plan.print_scatter.is_empty() {
+            seen = self.scatter_lobes(seen, &plan.print_scatter);
+        }
+
+        let mut value = self.print_pass(plan, seen, params::STAGE_RESPOND);
+        if let Some(grain) = &plan.print_grain {
+            value = self.grain(value, grain);
+        }
+
+        self.print_pass(plan, value, params::STAGE_VIEW)
+    }
+
+    /// One step of the positive: `stage` is a `params::STAGE_*`.
+    fn print_pass(
+        &mut self,
+        plan: &Plan,
+        source: GpuImage,
+        stage: u32,
+    ) -> GpuImage {
+        let params = self.uniform(&params::Print::new(plan, stage));
         let lut = self.table(&params::lut(&plan.response));
 
-        let output = self.like(&negative);
+        let output = self.like(&source);
         self.run(
             &self.passes.print,
             &[&params, &lut],
-            &[&negative],
+            &[&source],
             &output,
             work::PRINT,
         );
 
-        self.recycle(negative);
+        self.recycle(source);
         output
     }
 }

@@ -14,6 +14,8 @@ fn clean(film: &str, print: &str) -> Recipe {
     recipe.film.grain = 0.0;
     recipe.film.halation = 0.0;
     recipe.film.scatter = 0.0;
+    recipe.print.grain = 0.0;
+    recipe.print.scatter = 0.0;
     recipe
 }
 
@@ -283,4 +285,26 @@ fn warm_colours_expose_every_film_alike() {
             assert!((0.5..1.6).contains(&red), "{film} {colour:?}: ×{red}");
         }
     }
+}
+
+#[test]
+fn the_print_stock_adds_its_own_grain_and_softness() {
+    // 2383 publishes granularity and MTF: a contact print carries both
+    let mut recipe = Recipe::new(FILM, PRINT);
+    recipe.film.format = "super35".into();
+    let space = RgbSpace::parse("linear-srgb").unwrap();
+    let plan = Plan::new(&Library::Embedded, &recipe, &space, &space, 4096, 3072)
+        .unwrap();
+
+    assert!(plan.print_grain.is_some());
+    assert!(!plan.print_scatter.is_empty());
+
+    // Paper sheets publish neither
+    let mut paper = Recipe::new(FILM, "kodak_endura_premier");
+    paper.transfer.light = "enlarger".into();
+    let plan =
+        Plan::new(&Library::Embedded, &paper, &space, &space, 4096, 3072).unwrap();
+
+    assert!(plan.print_grain.is_none());
+    assert!(plan.print_scatter.is_empty());
 }

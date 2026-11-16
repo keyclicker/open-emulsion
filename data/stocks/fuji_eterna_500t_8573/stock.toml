@@ -71,6 +71,7 @@ and the three color densities were measured, producing the results \
 indicated in the graph above." """
 
 [mtf]
+kind = "ctf"                  # square-wave response, not sine-wave MTF
 definition = """
 Contrast transfer function: "Spatial frequency attenuation \
 characteristic of amplitude relative to rectangular wave chart. (Data \

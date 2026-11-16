@@ -136,6 +136,13 @@ pub struct PrintSettings {
     /// convention: 1.0 for print film (LAD), 0.75 for paper.
     #[serde(default)]
     pub density: f64,
+    /// Grain of the print stock itself: 0 off, 1 as published.
+    #[serde(default = "one")]
+    pub grain: f64,
+    /// Light scatter in the print stock: 0 off, 1 as fitted to its
+    /// MTF.
+    #[serde(default = "one")]
+    pub scatter: f64,
 }
 
 /// How the positive is looked at.
@@ -235,6 +242,8 @@ impl Default for PrintSettings {
             balance: [0.0; 3],
             reference: default_reference(),
             density: 0.0,
+            grain: 1.0,
+            scatter: 1.0,
         }
     }
 }

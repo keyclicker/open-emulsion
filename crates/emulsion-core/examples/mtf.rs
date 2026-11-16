@@ -16,7 +16,7 @@ fn main() {
             continue;
         };
 
-        let fit = fit_sharpness(mtf);
+        let fit = fit_sharpness(mtf, stock.meta.mtf.square_wave());
         println!("{id}: rms {:.4} log10", fit.rms_log);
         for (name, s) in ["r", "g", "b"].iter().zip(fit.records) {
             println!(

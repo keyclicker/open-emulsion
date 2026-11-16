@@ -7,12 +7,17 @@
 use crate::colorimetry::Encoding;
 use crate::image::{Image, Pixel};
 use crate::noise;
-use crate::plan::{EXPOSURE_FLOOR, Layers, Matrix, Plan, Positive};
+use crate::plan::{
+    EXPOSURE_FLOOR, GrainPlan, Layers, Lobe, Matrix, Plan, Positive,
+};
 use crate::spectrum::BANDS;
 use crate::upsample::{GRID, X_MAX, Y_MAX};
 
 /// `ln 10`: densities are base-10 logs.
 const LN_10: f32 = std::f32::consts::LN_10;
+
+/// Smallest channel transmittance the response table is asked about.
+const DARKEST: f32 = 1e-12;
 
 /// Run the whole pipeline: scene-linear input → encoded output.
 pub fn render(plan: &Plan, input: &Image) -> Image {
@@ -34,7 +39,9 @@ pub fn expose(plan: &Plan, input: &Image) -> Image {
     input.map(|rgb| {
         let xyz = transform(&plan.input_to_xyz, rgb);
         let sum = xyz[0] + xyz[1] + xyz[2];
-        if sum <= 0.0 {
+
+        // No light, or not a number: nothing reaches the film
+        if !(sum > 0.0 && sum.is_finite()) {
             return [0.0; 3];
         }
 
@@ -74,18 +81,7 @@ fn chromaticity_lookup(table: &[Pixel], x: f32, y: f32) -> Pixel {
 
 /// Light scatter in the emulsion, then halation off the base.
 pub fn scatter(plan: &Plan, exposure: &Image) -> Image {
-    let mut image = exposure.clone();
-
-    if !plan.scatter.is_empty() {
-        let mut sum = Image::new(image.width, image.height, [0.0; 3]);
-        for lobe in &plan.scatter {
-            let blurred = image.blur(lobe.sigma);
-            sum = sum.zip(&blurred, |s, b| {
-                std::array::from_fn(|k| s[k] + lobe.weight[k] * b[k])
-            });
-        }
-        image = sum;
-    }
+    let mut image = spread(exposure, &plan.scatter);
 
     if let Some(halation) = &plan.halation {
         let halo = image
@@ -106,6 +102,24 @@ pub fn scatter(plan: &Plan, exposure: &Image) -> Image {
     }
 
     image
+}
+
+/// `Σ weight ⊙ blur(image, sigma)` over the lobes of an emulsion's
+/// scatter. No lobes, no change.
+fn spread(image: &Image, lobes: &[Lobe]) -> Image {
+    if lobes.is_empty() {
+        return image.clone();
+    }
+
+    let mut sum = Image::new(image.width, image.height, [0.0; 3]);
+    for lobe in lobes {
+        let blurred = image.blur(lobe.sigma);
+        sum = sum.zip(&blurred, |s, b| {
+            std::array::from_fn(|k| s[k] + lobe.weight[k] * b[k])
+        });
+    }
+
+    sum
 }
 
 // ---------------------------------------------------------------------
@@ -135,23 +149,37 @@ pub fn develop(plan: &Plan, exposure: &Image) -> Image {
     };
 
     if let Some(grain) = &plan.grain {
-        let (width, height) = (amounts.width, amounts.height);
-        let mut field = Image::from_fn(width, height, |x, y| {
-            std::array::from_fn(|c| {
-                noise::gaussian(x as u32, y as u32, c as u32, grain.seed)
-            })
-        });
-        if grain.blur > 0.0 {
-            field = field.blur([grain.blur; 3]);
-        }
-
-        amounts = amounts.zip(&field, |amount, noise| {
-            let sigma = grain.sigma.sample(amount);
-            std::array::from_fn(|k| (amount[k] + sigma[k] * noise[k]).max(0.0))
-        });
+        amounts = grainy(&amounts, grain);
     }
 
     amounts
+}
+
+/// Dye amounts + the noise field at the rms each amount has.
+///
+/// Noise that is symmetric in density is not symmetric in light: a
+/// grainy patch transmits more than a smooth one of the same mean
+/// density, the more so the smaller the pixel. A densitometer reads
+/// the light, so the published density is that of the grainy patch:
+/// the mean is shifted by `ln 10 / 2 · σ²` to keep it.
+fn grainy(amounts: &Image, grain: &GrainPlan) -> Image {
+    let mut field = Image::from_fn(amounts.width, amounts.height, |x, y| {
+        std::array::from_fn(|c| {
+            noise::gaussian(x as u32, y as u32, c as u32, grain.seed)
+        })
+    });
+    if grain.blur > 0.0 {
+        field = field.blur([grain.blur; 3]);
+    }
+
+    amounts.zip(&field, |amount, noise| {
+        let sigma = grain.sigma.sample(amount);
+
+        std::array::from_fn(|k| {
+            let shift = 0.5 * LN_10 * sigma[k] * sigma[k];
+            (amount[k] + sigma[k] * noise[k] + shift).max(0.0)
+        })
+    })
 }
 
 // ---------------------------------------------------------------------
@@ -160,18 +188,40 @@ pub fn develop(plan: &Plan, exposure: &Image) -> Image {
 
 /// Dye amounts of the negative → encoded output RGB.
 pub fn print(plan: &Plan, negative: &Image) -> Image {
+    let seen = spread(&see(plan, negative), &plan.print_scatter);
+
+    let mut value = respond(plan, &seen);
+    if let Some(grain) = &plan.print_grain {
+        value = grainy(&value, grain);
+    }
+
+    view(plan, &value)
+}
+
+/// What each printer or scanner channel sees of the negative: its
+/// transmittance under that channel's spectral weights.
+pub fn see(plan: &Plan, negative: &Image) -> Image {
     negative.map(|amounts| {
         let transmittance = transmit(&plan.negative, amounts);
 
-        // What each printer or scanner channel sees
-        let seen: Pixel = std::array::from_fn(|k| {
-            let sum: f32 = (0..BANDS)
+        std::array::from_fn(|k| {
+            (0..BANDS)
                 .map(|i| plan.transfer[k][i] * transmittance[i])
-                .sum();
-            sum.max(1e-12).log10()
-        });
-        let value = plan.response.sample(seen);
+                .sum()
+        })
+    })
+}
 
+/// What the positive makes of the light it saw: print dye amounts, or
+/// scene exposures when a scan is inverted.
+pub fn respond(plan: &Plan, seen: &Image) -> Image {
+    seen.map(|light| plan.response.sample(light.map(|v| v.max(DARKEST).log10())))
+}
+
+/// Print dye amounts under the viewing light, or scene exposures
+/// through their matrix → encoded output RGB.
+pub fn view(plan: &Plan, value: &Image) -> Image {
+    value.map(|value| {
         let linear = match &plan.positive {
             Positive::Direct { to_rgb } => transform(to_rgb, value),
             Positive::Print {

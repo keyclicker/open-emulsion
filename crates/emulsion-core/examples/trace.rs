@@ -17,6 +17,7 @@ fn main() {
     let space = RgbSpace::parse("linear-srgb").unwrap();
     let mut recipe = Recipe::preset(&library, preset).unwrap();
     recipe.film.grain = 0.0;
+    recipe.print.grain = 0.0;
 
     let plan = Plan::new(&library, &recipe, &space, &space, 8, 8).unwrap();
     let centre = |image: &Image| image.pixels[4 * 8 + 4];

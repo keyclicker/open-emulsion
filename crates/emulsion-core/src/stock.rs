@@ -79,6 +79,21 @@ impl PerRecord {
     }
 }
 
+/// `[mtf]`: what kind of sharpness curve the datasheet plots.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct MtfMeta {
+    /// `"ctf"` for a square-wave (contrast transfer) curve, as Fuji's
+    /// motion-picture sheets plot; absent for a sine-wave MTF.
+    pub kind: Option<String>,
+}
+
+impl MtfMeta {
+    /// Whether the curve is the response to a square wave.
+    pub fn square_wave(&self) -> bool {
+        self.kind.as_deref() == Some("ctf")
+    }
+}
+
 /// `[granularity]`: scalar grain figures.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct GranularityMeta {
@@ -134,6 +149,8 @@ pub struct StockMeta {
     pub base: Base,
     #[serde(default)]
     pub curves: CurvesMeta,
+    #[serde(default)]
+    pub mtf: MtfMeta,
     #[serde(default)]
     pub granularity: GranularityMeta,
     #[serde(default)]

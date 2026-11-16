@@ -63,6 +63,7 @@ under a bar = -3.5, ... 0.0, 0.5). No normal-exposure point is \
 marked. Each curve starts with a short level segment at log H -2.68."""
 
 [mtf]
+kind = "ctf"                  # square-wave response, not sine-wave MTF
 definition = """
 Contrast transfer function: "Spatial frequency attenuation \
 characteristic of amplitude relative to rectangular wave chart. \

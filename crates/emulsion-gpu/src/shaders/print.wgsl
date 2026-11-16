@@ -3,6 +3,23 @@
 // Mirrors `emulsion_core::render::print`: the negative seen by a
 // printer or a scanner, wavelength by wavelength, then the print seen
 // by an observer, or the scan taken straight to RGB.
+//
+// The reference does this in three steps (`see`, `respond`, `view`)
+// with the print stock's scatter and grain in between. One pass does
+// all three when there is nothing in between; otherwise it runs once
+// per step.
+
+/// `see`, `respond` and `view` in one pass.
+const STAGE_ALL: u32 = 0u;
+
+/// Dye amounts of the negative → what the channels see of it.
+const STAGE_SEE: u32 = 1u;
+
+/// What the channels saw → print dye amounts or scene exposures.
+const STAGE_RESPOND: u32 = 2u;
+
+/// Print dye amounts or scene exposures → encoded output RGB.
+const STAGE_VIEW: u32 = 3u;
 
 /// Smallest channel sum the response table is asked about.
 const DARKEST: f32 = 1e-12;
@@ -33,6 +50,8 @@ struct Params {
     encoding: u32,
     /// Exponent of the encoding's power law.
     exponent: f32,
+    /// One of the `STAGE_*` constants.
+    stage: u32,
     /// `NEGATIVE` under the printer or scanner, `POSITIVE` under the
     /// viewing light.
     stacks: array<array<Band, BANDS>, 2>,
@@ -86,9 +105,26 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
 
-    // What each printer or scanner channel sees, and makes of it
-    let transmitted = max(seen(NEGATIVE, at(source, pixel)), vec3(DARKEST));
-    let value = sample_lut(log10(transmitted));
+    let stage = params.stage;
+    var value = at(source, pixel);
+
+    // What each printer or scanner channel sees of the negative
+    if stage == STAGE_ALL || stage == STAGE_SEE {
+        value = seen(NEGATIVE, value);
+    }
+    if stage == STAGE_SEE {
+        textureStore(output, pixel, vec4(value, 1.0));
+        return;
+    }
+
+    // What the positive makes of that light
+    if stage != STAGE_VIEW {
+        value = sample_lut(log10(max(value, vec3(DARKEST))));
+    }
+    if stage == STAGE_RESPOND {
+        textureStore(output, pixel, vec4(value, 1.0));
+        return;
+    }
 
     var linear: vec3<f32>;
     if params.direct != 0u {
