@@ -473,12 +473,8 @@ fn extend(curve: &Curve) -> Curve {
 ///
 /// Best source first: the datasheet's own mark on the exposure axis;
 /// Kodak's "gray card red density" of a normally exposed negative,
-/// read back through the red curve; the metering equation.
+/// read back through the red curve; the curves' own ISO speed point.
 fn gray_log_exposure(stock: &Stock) -> Option<f64> {
-    /// Focal-plane exposure of a metered gray card is `10 / S` lux·s
-    /// (ISO 2721). Kodak's gray card densities agree within 0.05.
-    const METER_CONSTANT: f64 = 10.0;
-
     let meta = &stock.meta;
     if meta.kind != Kind::Negative {
         return None;
@@ -499,12 +495,50 @@ fn gray_log_exposure(stock: &Stock) -> Option<f64> {
         }
     }
 
-    meta.speed.map(|speed| (METER_CONSTANT / speed).log10())
+    Some(speed_point(&stock.curves) + GRAY_OVER_SPEED_POINT)
+}
+
+/// Where a meter puts an 18 % gray, in log10 exposure over the ISO
+/// 5800 speed point.
+///
+/// The standard defines speed as `S = √2 / H_m`; a meter set to `S`
+/// gives a gray card `10 / S` lux-seconds at the film (ISO 2721).
+/// Together: `10 / √2` times the speed-point exposure, whatever the
+/// units of the axis. That is why this rule and not `10 / S` with the
+/// speed on the box: some sheets' lux-second axes are off by stops
+/// (Fujicolor Pro 800Z reads ISO 134 on its own), and a curve's shape
+/// knows where its toe is even when its axis does not.
+const GRAY_OVER_SPEED_POINT: f64 = 0.849_485;
+
+/// log10 exposure of the ISO 5800 speed point of a colour negative:
+/// the geometric mean of the exposures at which the green record and
+/// the slowest record reach 0.15 above their minimum density.
+pub fn speed_point(curves: &[Curve; 3]) -> f64 {
+    /// Density over the minimum that defines the speed point.
+    const CRITERION: f64 = 0.15;
+
+    let reach = curves.each_ref().map(|curve| {
+        let aim = curve.min() + CRITERION;
+        crate::math::bisect(curve.lo(), curve.hi(), |x| {
+            curve.eval(x, Edge::Hold) - aim
+        })
+    });
+    let slowest = reach.iter().copied().fold(f64::MIN, f64::max);
+
+    0.5 * (reach[1] + slowest)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn speed_point_reads_portra_400_as_iso_400() {
+        let stock = Stock::load(&Library::Embedded, "kodak_portra_400").unwrap();
+        let speed = 2f64.sqrt() / 10f64.powf(speed_point(&stock.curves));
+
+        assert!((speed - 400.0).abs() < 20.0, "ISO {speed:.0}");
+    }
 
     #[test]
     fn monotone_clamps_dips() {
