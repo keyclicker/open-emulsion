@@ -57,6 +57,40 @@ impl Lut {
             a + t * (b - a)
         })
     }
+
+    /// Slope of the curves at `x`: central differences at the
+    /// entries, interpolated between them as [`Lut::sample`] does
+    /// values, 0 where the table is held flat beyond its range.
+    ///
+    /// Continuous, unlike the slope of `sample`'s segments: where `x`
+    /// lands one rounding either side of an entry, as the GPU's may,
+    /// the slope moves by as little.
+    pub fn slope(&self, x: Pixel) -> Pixel {
+        let scale = (Self::SIZE - 1) as f32 / (self.hi - self.lo);
+        let last = (Self::SIZE - 1) as f32;
+
+        std::array::from_fn(|k| {
+            let position = (x[k] - self.lo) * scale;
+            if !(0.0..=last).contains(&position) {
+                return 0.0;
+            }
+            let index = (position as usize).min(Self::SIZE - 2);
+            let t = position - index as f32;
+
+            let (a, b) = (self.step(index, k), self.step(index + 1, k));
+            (a + t * (b - a)) * scale
+        })
+    }
+
+    /// Rise of curve `k` per entry at entry `i`: central, one-sided at
+    /// the ends.
+    fn step(&self, i: usize, k: usize) -> f32 {
+        let (before, after) =
+            (i.saturating_sub(1), (i + 1).min(Self::SIZE - 1));
+
+        (self.values[after][k] - self.values[before][k])
+            / (after - before) as f32
+    }
 }
 
 #[cfg(test)]
@@ -73,5 +107,17 @@ mod tests {
         assert!((c - 0.25).abs() < 1e-6);
 
         assert_eq!(lut.sample([-1.0, 2.0, 0.0]), [0.0, 2.0, 1.0]);
+    }
+
+    #[test]
+    fn slopes_inside_and_flat_outside() {
+        let lut = Lut::from_fn(0.0, 1.0, |x| [x, 2.0 * x, 1.0 - x]);
+
+        let [a, b, c] = lut.slope([0.25, 0.5, 0.75]);
+        assert!((a - 1.0).abs() < 1e-3);
+        assert!((b - 2.0).abs() < 1e-3);
+        assert!((c + 1.0).abs() < 1e-3);
+
+        assert_eq!(lut.slope([-0.1, 1.1, 2.0]), [0.0; 3]);
     }
 }

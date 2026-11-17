@@ -84,8 +84,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let (exposure, expose) = timed(|| render::expose(&plan, &input));
     let (scattered, scatter) = timed(|| render::scatter(&plan, exposure));
-    let (negative, develop) = timed(|| render::develop(&plan, scattered));
-    let (cpu, print) = timed(|| render::print(&plan, negative));
+    let ((negative, grain), develop) = timed(|| {
+        let negative = render::develop(&plan, scattered);
+        let grain = render::grain(&plan, &negative);
+        (negative, grain)
+    });
+    let (cpu, print) = timed(|| render::print(&plan, negative, grain));
 
     let steps = [
         ("expose", expose),

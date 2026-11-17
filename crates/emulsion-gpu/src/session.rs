@@ -86,7 +86,8 @@ pub fn supports_images(adapter: &wgpu::Adapter) -> bool {
 ///
 /// A 24-megapixel image is 384 MB as a texture, so stages hand theirs
 /// back ([`Session::recycle`]) the moment they have read them, and the
-/// next output reuses one: the whole pipeline needs three at a time.
+/// next output reuses one: the whole pipeline needs three at a time,
+/// five in a print stock that spreads the light, if there is grain.
 ///
 /// Every texture and buffer the session makes is its own, and goes
 /// when it does: see [`Allocations`]. Its images borrow it, so none

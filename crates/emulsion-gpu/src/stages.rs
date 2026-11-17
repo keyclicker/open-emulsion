@@ -2,7 +2,8 @@
 //!
 //! This file reads side by side with `emulsion_core::render`: same
 //! stages, same order, same arithmetic. Each stage takes its input by
-//! value and recycles it once read.
+//! value and recycles it once read. Grain is an image of its own,
+//! beside the one it is on, as in the reference.
 
 use bytemuck::Zeroable;
 use emulsion_core::image::{Pixel, blur_radius, blur_weights};
@@ -40,8 +41,8 @@ mod work {
     /// `noise.wgsl`: twelve hashes, three logarithms and cosines.
     pub const NOISE: u64 = 16;
 
-    /// `grain.wgsl`: two pixels, six table entries.
-    pub const GRAIN: u64 = 8;
+    /// `grain.wgsl`: three pixels, six table entries.
+    pub const GRAIN: u64 = 9;
 
     /// `print.wgsl`: two dye stacks, wavelength by wavelength. No
     /// texture is read in the loop: eight bands go by in the time of
@@ -301,7 +302,7 @@ impl Session<'_> {
     // Development
     // -----------------------------------------------------------------
 
-    /// Exposure → dye amounts of the negative, grain included.
+    /// Exposure → dye amounts of the negative: the mean, without grain.
     pub fn develop<'s>(
         &'s self,
         plan: &Plan,
@@ -311,7 +312,7 @@ impl Session<'_> {
         let first = self.develop_pass(&exposure, &plan.develop, None);
 
         let inhibited = plan.inhibition.iter().flatten().any(|&v| v != 0.0);
-        let mut amounts = match inhibited {
+        let amounts = match inhibited {
             false => first,
             true => {
                 // The inhibitor diffuses before it acts
@@ -327,10 +328,6 @@ impl Session<'_> {
             }
         };
         self.recycle(exposure);
-
-        if let Some(grain) = &plan.grain {
-            amounts = self.grain(amounts, grain);
-        }
 
         amounts
     }
@@ -368,37 +365,62 @@ impl Session<'_> {
         output
     }
 
-    /// Dye amounts + the noise field at the rms each amount has.
-    fn grain<'s>(
+    // -----------------------------------------------------------------
+    // Grain
+    // -----------------------------------------------------------------
+
+    /// The negative's grain: the change in dye amount it makes at each
+    /// pixel of `negative`. `None` if the film has none.
+    pub fn grain<'s>(
         &'s self,
-        amounts: GpuImage<'s>,
+        plan: &Plan,
+        negative: &GpuImage<'s>,
+    ) -> Option<GpuImage<'s>> {
+        let grain = plan.grain.as_ref()?;
+
+        Some(self.noise_at(grain, negative, None))
+    }
+
+    /// The noise field at the rms each pixel of `mean` has, added to
+    /// `base` if there is one.
+    fn noise_at<'s>(
+        &'s self,
         grain: &GrainPlan,
+        mean: &GpuImage<'s>,
+        base: Option<GpuImage<'s>>,
     ) -> GpuImage<'s> {
         let params = self.uniform(&params::Noise {
             seed: grain.seed,
             pad: [0; 3],
         });
 
-        let mut field = self.like(&amounts);
+        let mut field = self.like(mean);
         self.run(&self.passes.noise, &[&params], &[], &field, work::NOISE);
 
         if grain.blur > 0.0 {
             field = self.blur(field, [grain.blur; 3]);
         }
 
+        let params = self.uniform(&params::Grain {
+            accumulate: base.is_some() as u32,
+            pad: [0; 3],
+        });
         let lut = self.table(&params::lut(&grain.sigma));
 
-        let output = self.like(&amounts);
+        // The slot of an absent base still wants an image
+        let output = self.like(mean);
         self.run(
             &self.passes.grain,
-            &[&lut],
-            &[&amounts, &field],
+            &[&params, &lut],
+            &[mean, &field, base.as_ref().unwrap_or(&field)],
             &output,
             work::GRAIN,
         );
 
-        self.recycle(amounts);
         self.recycle(field);
+        if let Some(base) = base {
+            self.recycle(base);
+        }
         output
     }
 
@@ -406,50 +428,114 @@ impl Session<'_> {
     // Negative → positive → display
     // -----------------------------------------------------------------
 
-    /// Dye amounts of the negative → encoded output RGB.
+    /// Dye amounts of the negative and their grain → encoded output
+    /// RGB.
     pub fn print<'s>(
         &'s self,
         plan: &Plan,
         negative: GpuImage<'s>,
+        grain: Option<GpuImage<'s>>,
     ) -> GpuImage<'s> {
         // Nothing spatial in the print stock: one pass does it all
         if plan.print_scatter.is_empty() && plan.print_grain.is_none() {
-            return self.print_pass(plan, negative, params::STAGE_ALL);
+            let output = self.print_pass(
+                plan,
+                params::STAGE_ALL,
+                &negative,
+                grain.as_ref(),
+                false,
+            );
+
+            self.recycle(negative);
+            self.recycle_grain(grain);
+            return output;
         }
 
-        let mut seen = self.print_pass(plan, negative, params::STAGE_SEE);
+        let (mut seen, mut grain) =
+            self.print_step(plan, params::STAGE_SEE, negative, grain);
         if !plan.print_scatter.is_empty() {
+            grain = grain
+                .map(|grain| self.scatter_lobes(grain, &plan.print_scatter));
             seen = self.scatter_lobes(seen, &plan.print_scatter);
         }
 
-        let mut value = self.print_pass(plan, seen, params::STAGE_RESPOND);
-        if let Some(grain) = &plan.print_grain {
-            value = self.grain(value, grain);
+        let (value, mut grain) =
+            self.print_step(plan, params::STAGE_RESPOND, seen, grain);
+        if let Some(own) = &plan.print_grain {
+            grain = Some(self.noise_at(own, &value, grain));
         }
 
-        self.print_pass(plan, value, params::STAGE_VIEW)
+        let output = self.print_pass(
+            plan,
+            params::STAGE_VIEW,
+            &value,
+            grain.as_ref(),
+            false,
+        );
+
+        self.recycle(value);
+        self.recycle_grain(grain);
+        output
     }
 
-    /// One step of the positive: `stage` is a `params::STAGE_*`.
-    fn print_pass<'s>(
+    /// Step `stage` of the positive (`params::STAGE_SEE` or
+    /// `STAGE_RESPOND`) on `mean` and on its grain.
+    fn print_step<'s>(
         &'s self,
         plan: &Plan,
-        source: GpuImage<'s>,
         stage: u32,
-    ) -> GpuImage<'s> {
-        let params = self.uniform(&params::Print::new(plan, stage));
+        mean: GpuImage<'s>,
+        grain: Option<GpuImage<'s>>,
+    ) -> (GpuImage<'s>, Option<GpuImage<'s>>) {
+        // The grain's step reads the mean before it: it goes first
+        let grain = grain.map(|grain| {
+            let next = self.print_pass(plan, stage, &mean, Some(&grain), true);
+
+            self.recycle(grain);
+            next
+        });
+        let next = self.print_pass(plan, stage, &mean, None, false);
+
+        self.recycle(mean);
+        (next, grain)
+    }
+
+    /// One run of `print.wgsl`: `stage` (a `params::STAGE_*`) on
+    /// `mean` and its `grain`, writing what the step makes of the
+    /// grain if `writes_grain`.
+    fn print_pass(
+        &self,
+        plan: &Plan,
+        stage: u32,
+        mean: &GpuImage<'_>,
+        grain: Option<&GpuImage<'_>>,
+        writes_grain: bool,
+    ) -> GpuImage<'_> {
+        let params = self.uniform(&params::Print::new(
+            plan,
+            stage,
+            grain.is_some(),
+            writes_grain,
+        ));
         let lut = self.table(&params::lut(&plan.response));
 
-        let output = self.like(&source);
+        // The slot of an absent grain still wants an image
+        let output = self.like(mean);
         self.run(
             &self.passes.print,
             &[&params, &lut],
-            &[&source],
+            &[mean, grain.unwrap_or(mean)],
             &output,
             work::PRINT,
         );
 
-        self.recycle(source);
         output
+    }
+
+    /// [`Session::recycle`] a grain, if there is one.
+    fn recycle_grain(&self, grain: Option<GpuImage<'_>>) {
+        if let Some(grain) = grain {
+            self.recycle(grain);
+        }
     }
 }

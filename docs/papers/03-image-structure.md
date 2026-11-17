@@ -186,16 +186,33 @@ averaging over boxes of 2 to 32 pixels follows `1/√A` within 1 to
 
 ![Rendered grain](figures/grain_fields.png)
 
-### Noise in density is not noise in light
+### Grain does not move the mean
 
-Grain is added to dye amount, that is, to density. Density noise that
-averages to zero does not average to zero in transmitted light: a
-grainy patch passes more light than a smooth one of the same mean
-density, by `exp((ln 10 · σ)² / 2)`. A densitometer reads light. The
-published density of a patch is therefore the density of the grainy
-patch, and adding symmetric noise to it brightens the image, more so
-at small pixels: colour would drift with resolution. The model shifts
-the mean by `(ln 10 / 2)·σ²` to cancel this.
+Grain is noise in dye amount, that is, in density. Noise that averages
+to zero in density does not average to zero in light: a grainy patch
+passes more light than a smooth one of the same mean density, by
+`exp((ln 10 · σ)² / 2)`. Every curve after the negative bends it
+again: the print's, a scan's inversion, the display's. A densitometer
+reads a large patch, so the published curves are those of the mean,
+and a pixel's σ grows as pixels shrink: grain carried through these
+curves as it is would make colour follow the pixel size, and with it
+the film format. A Super 8 frame 2400 pixels across, printed on
+2383, would turn a gray yellow.
+
+The model keeps the mean and the grain apart. The image goes through
+every stage without grain. The grain travels beside it as an image of
+its own, zero-mean, and each stage passes it on through its derivative
+at the mean: `dT = −ln 10 · T · Σ dye · da` through a dye stack, the
+slope of the response curve through the print or the inversion. At
+the display the two are added. To first order this is the grain of
+the nonlinear chain; its mean is zero at every stage, so a patch
+averages to its grainless colour at any pixel size: within 0.5 % at
+1.5, 6 and 140 µm per pixel, through a print and through an inverted
+scan (`grain_leaves_the_mean_colour_alone_at_any_pixel_size` in
+`crates/emulsion-core/tests/pipeline.rs`).
+
+The print stock's own grain is added to the print's dye amounts the
+same way.
 
 ### Two layers of grain
 
@@ -204,10 +221,21 @@ gamma of about 3, and its own. Kodak 2383's granularity is published;
 it is fine in red and green and coarse in blue, where the eye does
 not look. At 6 µm per pixel the print adds roughly as much noise as
 the finest negative carries: mid-gray luminance noise goes from 17 %
-to 22 % on Vision3 50D, and from 30 % to 33 % on 500T.
+to 22 % on Vision3 50D, and from 30 % to 34 % on 500T.
 
 ## What is not modelled
 
+- The skew of grain in light. First-order grain is symmetric where
+  real grain is not: transmittance cannot go below 0. Where a pixel's
+  rms approaches its mean the display clips the noise below black,
+  and the mean with it. That is the coarse blue grain of 2383 and of
+  Vision3's blue record at pixels of a few µm: the blue of grays, and
+  more of colours with little blue, rises.
+- The mean shift of a real print of a grainy negative. Its curve
+  responds to the light at the scale of its own grain, so a grainy
+  negative prints slightly differently from a smooth one of the same
+  density. The size of this is not published; the model leaves it
+  out.
 - Grain as particles. At extreme magnification grain is not Gaussian
   and has structure (Newson et al. 2017 model it as a Boolean process).
   The model reproduces its variance at every scale above a few µm.

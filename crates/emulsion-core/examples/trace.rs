@@ -25,7 +25,7 @@ fn main() {
     let exposure = render::expose(&plan, &Image::new(8, 8, colour));
     let scattered = render::scatter(&plan, exposure.clone());
     let negative = render::develop(&plan, scattered.clone());
-    let output = render::print(&plan, negative.clone());
+    let output = render::print(&plan, negative.clone(), None);
 
     println!("input (linear sRGB)   {colour:.4?}");
     println!("exposure (white = 1)  {:.4?}", centre(&exposure));

@@ -2867,9 +2867,20 @@ fn grain_field(
     let scene = Image::new(FIELD, FIELD, [0.18; 3]);
     let exposure = render::scatter(&plan, render::expose(&plan, &scene));
     let negative = render::develop(&plan, exposure);
-    let print = render::print(&plan, negative.clone());
+    let grain = render::grain(&plan, &negative);
 
-    Some((negative, print))
+    // The negative as a microdensitometer reads it: mean and grain
+    let read = match &grain {
+        Some(grain) => Image::from_fn(FIELD, FIELD, |x, y| {
+            let (m, g) =
+                (negative.pixels[y * FIELD + x], grain.pixels[y * FIELD + x]);
+            std::array::from_fn(|k| m[k] + g[k])
+        }),
+        None => negative.clone(),
+    };
+    let print = render::print(&plan, negative, grain);
+
+    Some((read, print))
 }
 
 /// Granularity as the engine holds it, and as it comes out of a

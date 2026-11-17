@@ -1,8 +1,8 @@
 //! The GPU twin of [`emulsion_core::render`]: a [`Plan`] executed in
 //! WGSL compute shaders through wgpu.
 //!
-//! [`Renderer`] runs the four stages of the CPU reference (expose,
-//! scatter, develop, print) with the same arithmetic in the same
+//! [`Renderer`] runs the stages of the CPU reference (expose,
+//! scatter, develop, grain, print) with the same arithmetic in the same
 //! order, on 32-bit float textures, and is tested against it stage by
 //! stage. What differs is the last bits: a GPU fuses multiply-adds,
 //! divides through reciprocals and has its own `exp`, `log` and `cos`.
@@ -228,9 +228,10 @@ impl Renderer {
             let scatter = clock.lap(&session).await?;
 
             let negative = session.develop(plan, exposure);
+            let grain = session.grain(plan, &negative);
             let develop = clock.lap(&session).await?;
 
-            let output = session.print(plan, negative);
+            let output = session.print(plan, negative, grain);
             let print = clock.lap(&session).await?;
 
             let value = read(&session, &output).await?;
@@ -260,7 +261,7 @@ impl Renderer {
         plan: &Plan,
         input: &Image,
     ) -> Result<Image, Error> {
-        self.stage(input, |session, image| session.expose(plan, image))
+        self.stage([input], |session, [image]| session.expose(plan, image))
             .await
     }
 
@@ -270,41 +271,75 @@ impl Renderer {
         plan: &Plan,
         exposure: &Image,
     ) -> Result<Image, Error> {
-        self.stage(exposure, |session, image| session.scatter(plan, image))
+        self.stage([exposure], |session, [image]| session.scatter(plan, image))
             .await
     }
 
-    /// Exposure → dye amounts of the negative, grain included.
+    /// Exposure → dye amounts of the negative: the mean, without grain.
     pub async fn develop(
         &self,
         plan: &Plan,
         exposure: &Image,
     ) -> Result<Image, Error> {
-        self.stage(exposure, |session, image| session.develop(plan, image))
+        self.stage([exposure], |session, [image]| session.develop(plan, image))
             .await
     }
 
-    /// Dye amounts of the negative → encoded output RGB.
+    /// The negative's grain: the change in dye amount it makes at each
+    /// pixel of `negative`. `None` if the film has none.
+    pub async fn grain(
+        &self,
+        plan: &Plan,
+        negative: &Image,
+    ) -> Result<Option<Image>, Error> {
+        if plan.grain.is_none() {
+            return Ok(None);
+        }
+
+        let grain = self.stage([negative], |session, [negative]| {
+            let grain = session.grain(plan, &negative).expect("it has grain");
+
+            session.recycle(negative);
+            grain
+        });
+        grain.await.map(Some)
+    }
+
+    /// Dye amounts of the negative and their grain → encoded output
+    /// RGB.
     pub async fn print(
         &self,
         plan: &Plan,
         negative: &Image,
+        grain: Option<&Image>,
     ) -> Result<Image, Error> {
-        self.stage(negative, |session, image| session.print(plan, image))
-            .await
+        match grain {
+            None => {
+                self.stage([negative], |session, [negative]| {
+                    session.print(plan, negative, None)
+                })
+                .await
+            }
+            Some(grain) => {
+                self.stage([negative, grain], |session, [negative, grain]| {
+                    session.print(plan, negative, Some(grain))
+                })
+                .await
+            }
+        }
     }
 
-    /// Upload `input`, run one stage on it, read the result back.
-    async fn stage(
+    /// Upload `inputs`, run one stage on them, read the result back.
+    async fn stage<const N: usize>(
         &self,
-        input: &Image,
-        stage: impl for<'s> FnOnce(&'s Session, GpuImage<'s>) -> GpuImage<'s>,
+        inputs: [&Image; N],
+        stage: impl for<'s> FnOnce(&'s Session, [GpuImage<'s>; N]) -> GpuImage<'s>,
     ) -> Result<Image, Error> {
         let work = async {
-            let session = self.session(input)?;
+            let session = self.session(inputs[0])?;
 
-            let source = session.upload(input);
-            let output = stage(&session, source);
+            let sources = inputs.map(|input| session.upload(input));
+            let output = stage(&session, sources);
 
             session.download(&output).await
         };

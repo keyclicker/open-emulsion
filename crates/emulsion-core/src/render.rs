@@ -9,13 +9,22 @@
 //! it is read for the last time, and a step that needs nothing but the
 //! pixel it replaces works in place. The most held at once is four: a
 //! blur's source, its two passes, and the image it is added to or
-//! that waits for it.
+//! that waits for it; five in the print stock when there is grain,
+//! which waits beside the image as it is spread.
+//!
+//! Grain is not in the image but beside it: a zero-mean image of the
+//! change it makes, in the units of the stage it has reached. Each
+//! stage after the negative passes it on through its derivative at
+//! the mean, so a patch keeps its grainless mean at every pixel size.
+//! Noise added to density and carried through the stages as is would
+//! not average out: every curve after it bends it, by an amount that
+//! grows as pixels shrink, and colour would follow the film format.
 
 use crate::colorimetry::Encoding;
 use crate::image::{Image, Pixel};
 use crate::noise;
 use crate::plan::{
-    EXPOSURE_FLOOR, GrainPlan, Layers, Lobe, Matrix, Plan, Positive,
+    Bands, EXPOSURE_FLOOR, GrainPlan, Layers, Lobe, Matrix, Plan, Positive,
 };
 use crate::spectrum::BANDS;
 use crate::upsample::{GRID, X_MAX, Y_MAX};
@@ -30,8 +39,9 @@ const DARKEST: f32 = 1e-12;
 pub fn render(plan: &Plan, input: &Image) -> Image {
     let exposure = scatter(plan, expose(plan, input));
     let negative = develop(plan, exposure);
+    let grain = grain(plan, &negative);
 
-    print(plan, negative)
+    print(plan, negative, grain)
 }
 
 // ---------------------------------------------------------------------
@@ -135,7 +145,7 @@ fn spread(image: Image, lobes: &[Lobe]) -> Image {
 // Development
 // ---------------------------------------------------------------------
 
-/// Exposure → dye amounts of the negative, grain included.
+/// Exposure → dye amounts of the negative: the mean, without grain.
 pub fn develop(plan: &Plan, exposure: Image) -> Image {
     let mut log_exposure = exposure;
     log_exposure.update(|_, _, e| e.map(|v| v.max(EXPOSURE_FLOOR).log10()));
@@ -144,7 +154,7 @@ pub fn develop(plan: &Plan, exposure: Image) -> Image {
     let first = log_exposure.map(|u| plan.develop.sample(u));
 
     let inhibited = plan.inhibition.iter().flatten().any(|&v| v != 0.0);
-    let mut amounts = match inhibited {
+    match inhibited {
         false => {
             drop(log_exposure);
             first
@@ -166,24 +176,22 @@ pub fn develop(plan: &Plan, exposure: Image) -> Image {
 
             amounts
         }
-    };
-
-    if let Some(grain) = &plan.grain {
-        amounts = grainy(amounts, grain);
     }
-
-    amounts
 }
 
-/// Dye amounts + the noise field at the rms each amount has.
-///
-/// Noise that is symmetric in density is not symmetric in light: a
-/// grainy patch transmits more than a smooth one of the same mean
-/// density, the more so the smaller the pixel. A densitometer reads
-/// the light, so the published density is that of the grainy patch:
-/// the mean is shifted by `ln 10 / 2 · σ²` to keep it.
-fn grainy(amounts: Image, grain: &GrainPlan) -> Image {
-    let mut field = Image::from_fn(amounts.width, amounts.height, |x, y| {
+// ---------------------------------------------------------------------
+// Grain
+// ---------------------------------------------------------------------
+
+/// The negative's grain: the change in dye amount it makes at each
+/// pixel of `negative`. `None` if the film has none.
+pub fn grain(plan: &Plan, negative: &Image) -> Option<Image> {
+    plan.grain.as_ref().map(|grain| noise_at(grain, negative))
+}
+
+/// The noise field at the rms each pixel of `mean` has.
+fn noise_at(grain: &GrainPlan, mean: &Image) -> Image {
+    let mut field = Image::from_fn(mean.width, mean.height, |x, y| {
         std::array::from_fn(|c| {
             noise::gaussian(x as u32, y as u32, c as u32, grain.seed)
         })
@@ -192,72 +200,125 @@ fn grainy(amounts: Image, grain: &GrainPlan) -> Image {
         field = field.blur([grain.blur; 3]);
     }
 
-    let width = field.width;
-    let mut grainy = amounts;
-    grainy.update(|x, y, amount| {
-        let noise = field.pixels[y * width + x];
-        let sigma = grain.sigma.sample(amount);
-
-        std::array::from_fn(|k| {
-            let shift = 0.5 * LN_10 * sigma[k] * sigma[k];
-            (amount[k] + sigma[k] * noise[k] + shift).max(0.0)
-        })
+    let width = mean.width;
+    field.update(|x, y, noise| {
+        let sigma = grain.sigma.sample(mean.pixels[y * width + x]);
+        std::array::from_fn(|k| sigma[k] * noise[k])
     });
 
-    grainy
+    field
+}
+
+/// Two grains on one image: `base + own`.
+fn add_grain(base: Option<Image>, own: Image) -> Image {
+    let Some(mut base) = base else {
+        return own;
+    };
+
+    let width = own.width;
+    base.update(|x, y, b| {
+        let o = own.pixels[y * width + x];
+        std::array::from_fn(|k| b[k] + o[k])
+    });
+
+    base
 }
 
 // ---------------------------------------------------------------------
 // Negative → positive → display
 // ---------------------------------------------------------------------
 
-/// Dye amounts of the negative → encoded output RGB.
-pub fn print(plan: &Plan, negative: Image) -> Image {
-    let seen = spread(see(plan, negative), &plan.print_scatter);
+/// Dye amounts of the negative and their grain → encoded output RGB.
+pub fn print(plan: &Plan, negative: Image, grain: Option<Image>) -> Image {
+    let (seen, grain) = see(plan, negative, grain);
+    let grain = grain.map(|grain| spread(grain, &plan.print_scatter));
+    let seen = spread(seen, &plan.print_scatter);
 
-    let mut value = respond(plan, seen);
-    if let Some(grain) = &plan.print_grain {
-        value = grainy(value, grain);
+    let (value, mut grain) = respond(plan, seen, grain);
+    if let Some(own) = &plan.print_grain {
+        grain = Some(add_grain(grain, noise_at(own, &value)));
     }
 
-    view(plan, value)
+    view(plan, value, grain.as_ref())
 }
 
-/// What each printer or scanner channel sees of the negative: its
-/// transmittance under that channel's spectral weights.
-pub fn see(plan: &Plan, negative: Image) -> Image {
+/// What each printer or scanner channel sees of the negative (its
+/// transmittance under that channel's spectral weights), and of its
+/// grain.
+pub fn see(
+    plan: &Plan,
+    negative: Image,
+    grain: Option<Image>,
+) -> (Image, Option<Image>) {
+    let width = negative.width;
+    let grain = grain.map(|mut grain| {
+        grain.update(|x, y, change| {
+            let amounts = negative.pixels[y * width + x];
+            let transmittance = transmit(&plan.negative, amounts);
+
+            under(
+                &plan.transfer,
+                &transmittance_change(&plan.negative, &transmittance, change),
+            )
+        });
+        grain
+    });
+
     let mut seen = negative;
     seen.update(|_, _, amounts| {
-        let transmittance = transmit(&plan.negative, amounts);
-
-        std::array::from_fn(|k| {
-            (0..BANDS)
-                .map(|i| plan.transfer[k][i] * transmittance[i])
-                .sum()
-        })
+        under(&plan.transfer, &transmit(&plan.negative, amounts))
     });
 
-    seen
+    (seen, grain)
 }
 
-/// What the positive makes of the light it saw: print dye amounts, or
-/// scene exposures when a scan is inverted.
-pub fn respond(plan: &Plan, seen: Image) -> Image {
-    let mut value = seen;
-    value.update(|_, _, light| {
-        plan.response.sample(light.map(|v| v.max(DARKEST).log10()))
+/// What the positive makes of the light it saw (print dye amounts, or
+/// scene exposures when a scan is inverted), and of its grain.
+pub fn respond(
+    plan: &Plan,
+    seen: Image,
+    grain: Option<Image>,
+) -> (Image, Option<Image>) {
+    let width = seen.width;
+    let grain = grain.map(|mut grain| {
+        grain.update(|x, y, change| {
+            let light = seen.pixels[y * width + x];
+            let slope = plan.response.slope(log_light(light));
+
+            // d log10 v = dv / (v · ln 10); the table is flat below
+            // the darkest light it reads
+            std::array::from_fn(|k| match light[k] > DARKEST {
+                true => slope[k] * change[k] / (light[k] * LN_10),
+                false => 0.0,
+            })
+        });
+        grain
     });
 
-    value
+    let mut value = seen;
+    value.update(|_, _, light| plan.response.sample(log_light(light)));
+
+    (value, grain)
+}
+
+/// The log10 light a channel saw, as the response table reads it.
+fn log_light(light: Pixel) -> Pixel {
+    light.map(|v| v.max(DARKEST).log10())
 }
 
 /// Print dye amounts under the viewing light, or scene exposures
-/// through their matrix → encoded output RGB.
-pub fn view(plan: &Plan, value: Image) -> Image {
+/// through their matrix, grain on them → encoded output RGB.
+pub fn view(plan: &Plan, value: Image, grain: Option<&Image>) -> Image {
+    let width = value.width;
     let mut output = value;
-    output.update(|_, _, value| {
+    output.update(|x, y, value| {
+        let change = grain.map(|grain| grain.pixels[y * width + x]);
+
         let linear = match &plan.positive {
-            Positive::Direct { to_rgb } => transform(to_rgb, value),
+            Positive::Direct { to_rgb } => {
+                let value = change.map_or(value, |c| add(value, c));
+                transform(to_rgb, value)
+            }
             Positive::Print {
                 layers,
                 view,
@@ -265,9 +326,12 @@ pub fn view(plan: &Plan, value: Image) -> Image {
                 flare,
             } => {
                 let transmittance = transmit(layers, value);
-                let xyz: Pixel = std::array::from_fn(|i| {
-                    (0..BANDS).map(|b| view[i][b] * transmittance[b]).sum()
-                });
+                let mut xyz = under(view, &transmittance);
+                if let Some(change) = change {
+                    let more =
+                        transmittance_change(layers, &transmittance, change);
+                    xyz = add(xyz, under(view, &more));
+                }
 
                 transform(to_rgb, xyz).map(|v| v + flare)
             }
@@ -277,6 +341,32 @@ pub fn view(plan: &Plan, value: Image) -> Image {
     });
 
     output
+}
+
+/// `a + b`.
+fn add(a: Pixel, b: Pixel) -> Pixel {
+    std::array::from_fn(|k| a[k] + b[k])
+}
+
+/// Spectral light under three channels' weights: `Σ weights · light`.
+fn under(weights: &[Bands; 3], light: &[f32; BANDS]) -> Pixel {
+    std::array::from_fn(|k| (0..BANDS).map(|i| weights[k][i] * light[i]).sum())
+}
+
+/// The change in `transmittance` that a small change in dye amounts
+/// makes: `dT = −ln 10 · T · Σ dye · change`.
+fn transmittance_change(
+    layers: &Layers,
+    transmittance: &[f32; BANDS],
+    change: Pixel,
+) -> [f32; BANDS] {
+    std::array::from_fn(|i| {
+        let density = change[0] * layers.dyes[0][i]
+            + change[1] * layers.dyes[1][i]
+            + change[2] * layers.dyes[2][i];
+
+        transmittance[i] * (-LN_10 * density)
+    })
 }
 
 /// Spectral transmittance of three dyes on their base.

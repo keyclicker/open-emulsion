@@ -49,17 +49,16 @@ const SAME_MATHS: Tolerance = Tolerance {
     absolute: 1e-6,
 };
 
-/// Dye amounts before grain: one `log` apart. RADV and llvmpipe both
-/// give 5e-7.
-const CURVES: Tolerance = Tolerance {
+/// Dye amounts: one `log` apart. RADV and llvmpipe both give 5e-7.
+const DYE_AMOUNTS: Tolerance = Tolerance {
     relative: 0.0,
     absolute: 1e-5,
 };
 
-/// Dye amounts with grain: `log` and `cos` of the noise apart. Where
+/// The grain of dye amounts: `log` and `cos` of the noise apart. Where
 /// a variate's radius is all but 0, `log` near 1 has no digits left:
 /// llvmpipe is 1.1e-5 off on one pixel in a million, RADV 8e-7.
-const DYE_AMOUNTS: Tolerance = Tolerance {
+const GRAIN: Tolerance = Tolerance {
     relative: 0.0,
     absolute: 2e-4,
 };
@@ -223,22 +222,23 @@ fn compare(renderer: &Renderer, name: &str, recipe: &Recipe, input: &Image) {
         structure(&plan)
     );
 
-    // The curves alone: what grain would hide of them
-    let grainless = Plan {
-        grain: None,
-        ..plan.clone()
-    };
-
     // The reference, each stage kept
     let exposure = render::expose(&plan, input);
     let scattered = render::scatter(&plan, exposure.clone());
-    let curves = render::develop(&grainless, scattered.clone());
     let negative = render::develop(&plan, scattered.clone());
-    let output = render::print(&plan, negative.clone());
+    let grain = render::grain(&plan, &negative);
+    let output = render::print(&plan, negative.clone(), grain.clone());
 
     let gpu = |result: Result<Image, emulsion_gpu::Error>| {
         result.expect("the GPU renders")
     };
+
+    // Both have grain or neither has; the stage is compared if they do
+    let gpu_grain = renderer.grain(&plan, &negative).expect("the GPU renders");
+    assert_eq!(gpu_grain.is_some(), grain.is_some(), "{name}: grain or not");
+    let grain_stage = gpu_grain
+        .zip(grain.as_ref())
+        .map(|(gpu, cpu)| ("grain", gpu, cpu, GRAIN));
     let stages = [
         (
             "expose",
@@ -253,12 +253,6 @@ fn compare(renderer: &Renderer, name: &str, recipe: &Recipe, input: &Image) {
             SAME_MATHS,
         ),
         (
-            "curves",
-            gpu(renderer.develop(&grainless, &scattered)),
-            &curves,
-            CURVES,
-        ),
-        (
             "develop",
             gpu(renderer.develop(&plan, &scattered)),
             &negative,
@@ -266,7 +260,7 @@ fn compare(renderer: &Renderer, name: &str, recipe: &Recipe, input: &Image) {
         ),
         (
             "print",
-            gpu(renderer.print(&plan, &negative)),
+            gpu(renderer.print(&plan, &negative, grain.as_ref())),
             &output,
             CODE_VALUES,
         ),
@@ -279,7 +273,7 @@ fn compare(renderer: &Renderer, name: &str, recipe: &Recipe, input: &Image) {
     ];
 
     let mut failed = Vec::new();
-    for (stage, gpu, cpu, tolerance) in &stages {
+    for (stage, gpu, cpu, tolerance) in stages.iter().chain(&grain_stage) {
         let (absolute, scaled) = deviation(gpu, cpu, *tolerance);
         println!(
             "    {stage:8} max |Δ| {absolute:8.2e}  {scaled:5.3} of tolerance"

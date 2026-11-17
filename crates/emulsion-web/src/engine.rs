@@ -355,8 +355,9 @@ where
     let exposure = render::scatter(plan, exposure);
     lap("scatter");
     let negative = render::develop(plan, exposure);
+    let grain = render::grain(plan, &negative);
     lap("develop");
-    let output = render::print(plan, negative);
+    let output = render::print(plan, negative, grain);
     lap("print");
 
     output.write_rows(rows)?;

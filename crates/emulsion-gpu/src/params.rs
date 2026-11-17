@@ -131,6 +131,14 @@ pub struct Noise {
     pub pad: [u32; 3],
 }
 
+/// `grain.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct Grain {
+    pub accumulate: u32,
+    pub pad: [u32; 3],
+}
+
 // ---------------------------------------------------------------------
 // Negative → positive
 // ---------------------------------------------------------------------
@@ -160,14 +168,23 @@ pub struct Print {
     pub exponent: f32,
     /// One of the `STAGE_*` constants.
     pub stage: u32,
-    pub pad: [u32; 3],
+    pub grained: u32,
+    pub writes_grain: u32,
+    pub pad: u32,
     /// The negative, then the print.
     pub stacks: [Stack; 2],
 }
 
 impl Print {
-    /// Step `stage` (a `STAGE_*` constant) of the positive of `plan`.
-    pub fn new(plan: &Plan, stage: u32) -> Self {
+    /// Step `stage` (a `STAGE_*` constant) of the positive of `plan`,
+    /// on an image with grain if `grained`; writing what the step makes
+    /// of the grain, not of the mean, if `writes_grain`.
+    pub fn new(
+        plan: &Plan,
+        stage: u32,
+        grained: bool,
+        writes_grain: bool,
+    ) -> Self {
         let negative = stack(&plan.negative, &plan.transfer);
 
         let (to_rgb, flare, direct, positive) = match &plan.positive {
@@ -195,7 +212,9 @@ impl Print {
             encoding,
             exponent: exponent as f32,
             stage,
-            pad: [0; 3],
+            grained: grained as u32,
+            writes_grain: writes_grain as u32,
+            pad: 0,
             stacks: [negative, positive],
         }
     }

@@ -315,3 +315,60 @@ fn the_print_stock_adds_its_own_grain_and_softness() {
     assert!(plan.print_grain.is_none());
     assert!(plan.print_scatter.is_empty());
 }
+
+#[test]
+fn grain_leaves_the_mean_colour_alone_at_any_pixel_size() {
+    // Pixels of 1.5 µm carry ~30 times the rms of the published 48 µm
+    // figure; a patch of them must still average to the grainless
+    // patch, through a print and through an inverted scan. Where the
+    // noise reaches below black the display clips it, and the mean
+    // with it: those channels are not this test's business
+    let side = 256;
+    let space = RgbSpace::parse("linear-srgb").unwrap();
+    let scan = Recipe::preset(&Library::Embedded, "vision3_500t_scan").unwrap();
+    let resolve = |recipe: &Recipe| {
+        Plan::new(&Library::Embedded, recipe, &space, &space, side, side)
+            .unwrap()
+    };
+
+    for (name, mut recipe) in
+        [("print", Recipe::new(FILM, PRINT)), ("scan", scan)]
+    {
+        recipe.film.halation = 0.0;
+        recipe.film.scatter = 0.0;
+
+        // 1.5 µm, 6 µm and 140 µm per pixel
+        for format in ["0.384", "1.536", "36"] {
+            recipe.film.format = format.into();
+            let grainless = {
+                let mut recipe = recipe.clone();
+                recipe.film.grain = 0.0;
+                recipe.print.grain = 0.0;
+                recipe
+            };
+            let (plan, flat) = (resolve(&recipe), resolve(&grainless));
+
+            for colour in [[0.18; 3], [0.3, 0.12, 0.05]] {
+                let input = Image::new(side, side, colour);
+                let grainy = render::render(&plan, &input);
+                let expected = render::render(&flat, &input).pixels[0];
+
+                let count = grainy.pixels.len() as f64;
+                for k in 0..3 {
+                    let channel = || grainy.pixels.iter().map(|p| p[k] as f64);
+                    let clipped = channel().filter(|&v| v <= 0.0).count();
+                    if clipped as f64 > 0.002 * count {
+                        continue;
+                    }
+
+                    let mean = channel().sum::<f64>() / count;
+                    let error = mean / expected[k] as f64 - 1.0;
+                    assert!(
+                        error.abs() < 0.005,
+                        "{name}, {format} mm, {colour:?}, channel {k}: {error:+.4}"
+                    );
+                }
+            }
+        }
+    }
+}

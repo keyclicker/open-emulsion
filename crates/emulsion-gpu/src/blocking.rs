@@ -76,7 +76,7 @@ impl Renderer {
         block_on(self.0.scatter(plan, exposure))
     }
 
-    /// Exposure → dye amounts of the negative, grain included.
+    /// Exposure → dye amounts of the negative: the mean, without grain.
     pub fn develop(
         &self,
         plan: &Plan,
@@ -85,8 +85,24 @@ impl Renderer {
         block_on(self.0.develop(plan, exposure))
     }
 
-    /// Dye amounts of the negative → encoded output RGB.
-    pub fn print(&self, plan: &Plan, negative: &Image) -> Result<Image, Error> {
-        block_on(self.0.print(plan, negative))
+    /// The negative's grain: the change in dye amount it makes at each
+    /// pixel of `negative`. `None` if the film has none.
+    pub fn grain(
+        &self,
+        plan: &Plan,
+        negative: &Image,
+    ) -> Result<Option<Image>, Error> {
+        block_on(self.0.grain(plan, negative))
+    }
+
+    /// Dye amounts of the negative and their grain → encoded output
+    /// RGB.
+    pub fn print(
+        &self,
+        plan: &Plan,
+        negative: &Image,
+        grain: Option<&Image>,
+    ) -> Result<Image, Error> {
+        block_on(self.0.print(plan, negative, grain))
     }
 }

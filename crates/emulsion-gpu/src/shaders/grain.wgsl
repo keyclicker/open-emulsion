@@ -1,14 +1,25 @@
-// Dye amounts + grain.
+// Grain: the noise field at the rms each pixel's mean has.
 //
-// Mirrors the grain half of `emulsion_core::render::develop`: the
-// noise field scaled by the rms the stock has at each dye amount.
+// Mirrors `emulsion_core::render::noise_at`, and `add_grain` when
+// there is a grain already to add it to.
 
-/// rms of one pixel's dye amount against that amount, per record.
-@group(0) @binding(0) var<storage, read> lut: Lut;
+struct Params {
+    /// Non-zero: add to `base`, the grain of the stages before.
+    accumulate: u32,
+}
 
-@group(0) @binding(1) var source: texture_2d<f32>;
-@group(0) @binding(2) var noise: texture_2d<f32>;
-@group(0) @binding(3) var output: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(0) var<uniform> params: Params;
+
+/// rms of one pixel's value against that value, per channel.
+@group(0) @binding(1) var<storage, read> lut: Lut;
+
+@group(0) @binding(2) var mean: texture_2d<f32>;
+@group(0) @binding(3) var noise: texture_2d<f32>;
+
+/// Read only if `params.accumulate`.
+@group(0) @binding(4) var base: texture_2d<f32>;
+
+@group(0) @binding(5) var output: texture_storage_2d<rgba32float, write>;
 
 @compute @workgroup_size(WORKGROUP, WORKGROUP)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -17,12 +28,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
 
-    let amount = at(source, pixel);
-    let sigma = sample_lut(amount);
+    var grain = sample_lut(at(mean, pixel)) * at(noise, pixel);
+    if params.accumulate != 0u {
+        grain = at(base, pixel) + grain;
+    }
 
-    // Keep the mean transmittance, which is what a densitometer reads
-    let shift = 0.5 * LN_10 * sigma * sigma;
-    let grainy = max(amount + sigma * at(noise, pixel) + shift, vec3(0.0));
-
-    textureStore(output, pixel, vec4(grainy, 1.0));
+    textureStore(output, pixel, vec4(grain, 1.0));
 }

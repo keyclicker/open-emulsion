@@ -115,14 +115,14 @@ impl Passes {
             grain: pass(
                 "grain",
                 &with_lut(include_str!("shaders/grain.wgsl")),
-                &[Table],
-                2,
+                &[Uniform, Table],
+                3,
             ),
             print: pass(
                 "print",
                 &with_lut(include_str!("shaders/print.wgsl")),
                 &[Uniform, Table],
-                1,
+                2,
             ),
 
             strip,
