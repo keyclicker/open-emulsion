@@ -62,9 +62,9 @@ impl Lut {
     /// entries, interpolated between them as [`Lut::sample`] does
     /// values, 0 where the table is held flat beyond its range.
     ///
-    /// Continuous, unlike the slope of `sample`'s segments: where `x`
-    /// lands one rounding either side of an entry, as the GPU's may,
-    /// the slope moves by as little.
+    /// Continuous inside the range, unlike the slope of `sample`'s
+    /// segments: where `x` lands one rounding either side of an entry,
+    /// as the GPU's may, the slope moves by as little.
     pub fn slope(&self, x: Pixel) -> Pixel {
         let scale = (Self::SIZE - 1) as f32 / (self.hi - self.lo);
         let last = (Self::SIZE - 1) as f32;

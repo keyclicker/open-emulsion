@@ -48,6 +48,10 @@ mod work {
     /// texture is read in the loop: eight bands go by in the time of
     /// one read.
     pub const PRINT: u64 = BANDS as u64 / 4;
+
+    /// `print.wgsl` with grain: what the dyes change of the light,
+    /// beside the light itself, half as much again.
+    pub const PRINT_GRAINED: u64 = PRINT * 3 / 2;
 }
 
 /// The taps of one [`Image::blur`](emulsion_core::Image::blur).
@@ -526,7 +530,10 @@ impl Session<'_> {
             &[&params, &lut],
             &[mean, grain.unwrap_or(mean)],
             &output,
-            work::PRINT,
+            match grain {
+                Some(_) => work::PRINT_GRAINED,
+                None => work::PRINT,
+            },
         );
 
         output

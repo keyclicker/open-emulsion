@@ -64,14 +64,15 @@ const GRAIN: Tolerance = Tolerance {
 };
 
 /// Encoded output of one stage: `exp` over two dye stacks, `log`,
-/// `pow`. RADV and llvmpipe both give 1e-5.
+/// `pow`, and grain through the slope of a table. RADV gives 2.6e-5,
+/// llvmpipe 2.5e-5.
 const CODE_VALUES: Tolerance = Tolerance {
     relative: 0.0,
     absolute: 1e-4,
 };
 
 /// Encoded output of the whole pipeline, every difference above
-/// carried through. RADV and llvmpipe both give 1.5e-5.
+/// carried through. RADV gives 2.6e-5, llvmpipe 2.5e-5.
 const RENDERED: Tolerance = Tolerance {
     relative: 0.0,
     absolute: 1e-3,
@@ -380,6 +381,25 @@ fn finest_pixels() {
 #[test]
 fn coarse_pixels() {
     compare_frame("coarse", frame::COARSE);
+}
+
+/// Grain on either stock, both or neither, at pixels the print's
+/// scatter reaches across: the passes that skip the grain image, and
+/// the print's grain with none to add to.
+#[test]
+fn every_grain_path() {
+    for (name, film, print) in [
+        ("no grain", 0.0, 0.0),
+        ("film grain only", 1.0, 0.0),
+        ("print grain only", 0.0, 1.0),
+    ] {
+        let mut recipe = vision3();
+        recipe.film.format = frame::FINE.into();
+        recipe.film.grain = film;
+        recipe.print.grain = print;
+
+        compare_all(name, &recipe);
+    }
 }
 
 /// Super 8 on an image large enough for its structure to show: wide

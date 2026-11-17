@@ -15,10 +15,13 @@
 //! Grain is not in the image but beside it: a zero-mean image of the
 //! change it makes, in the units of the stage it has reached. Each
 //! stage after the negative passes it on through its derivative at
-//! the mean, so a patch keeps its grainless mean at every pixel size.
+//! the mean, so a patch keeps its grainless mean at every pixel size,
+//! up to the display, which clips what grain takes below black.
 //! Noise added to density and carried through the stages as is would
 //! not average out: every curve after it bends it, by an amount that
 //! grows as pixels shrink, and colour would follow the film format.
+
+use rayon::prelude::*;
 
 use crate::colorimetry::Encoding;
 use crate::image::{Image, Pixel};
@@ -214,6 +217,7 @@ fn add_grain(base: Option<Image>, own: Image) -> Image {
     let Some(mut base) = base else {
         return own;
     };
+    assert_same_size(&own, &base);
 
     let width = own.width;
     base.update(|x, y, b| {
@@ -250,26 +254,16 @@ pub fn see(
     negative: Image,
     grain: Option<Image>,
 ) -> (Image, Option<Image>) {
-    let width = negative.width;
-    let grain = grain.map(|mut grain| {
-        grain.update(|x, y, change| {
-            let amounts = negative.pixels[y * width + x];
-            let transmittance = transmit(&plan.negative, amounts);
-
-            under(
-                &plan.transfer,
-                &transmittance_change(&plan.negative, &transmittance, change),
-            )
+    step_pixels(negative, grain, |amounts, change| {
+        let transmittance = transmit(&plan.negative, amounts);
+        let change = change.map(|change| {
+            let more =
+                transmittance_change(&plan.negative, &transmittance, change);
+            under(&plan.transfer, &more)
         });
-        grain
-    });
 
-    let mut seen = negative;
-    seen.update(|_, _, amounts| {
-        under(&plan.transfer, &transmit(&plan.negative, amounts))
-    });
-
-    (seen, grain)
+        (under(&plan.transfer, &transmittance), change)
+    })
 }
 
 /// What the positive makes of the light it saw (print dye amounts, or
@@ -279,11 +273,10 @@ pub fn respond(
     seen: Image,
     grain: Option<Image>,
 ) -> (Image, Option<Image>) {
-    let width = seen.width;
-    let grain = grain.map(|mut grain| {
-        grain.update(|x, y, change| {
-            let light = seen.pixels[y * width + x];
-            let slope = plan.response.slope(log_light(light));
+    step_pixels(seen, grain, |light, change| {
+        let log = log_light(light);
+        let change = change.map(|change| {
+            let slope = plan.response.slope(log);
 
             // d log10 v = dv / (v · ln 10); the table is flat below
             // the darkest light it reads
@@ -292,13 +285,46 @@ pub fn respond(
                 false => 0.0,
             })
         });
-        grain
-    });
 
-    let mut value = seen;
-    value.update(|_, _, light| plan.response.sample(log_light(light)));
+        (plan.response.sample(log), change)
+    })
+}
 
-    (value, grain)
+/// A per-pixel step on an image and its grain, in place: `step` takes
+/// a pixel of each, the grain's `None` if there is none, and gives
+/// both back.
+fn step_pixels(
+    mut mean: Image,
+    grain: Option<Image>,
+    step: impl Fn(Pixel, Option<Pixel>) -> (Pixel, Option<Pixel>) + Sync,
+) -> (Image, Option<Image>) {
+    let Some(mut grain) = grain else {
+        mean.pixels
+            .par_iter_mut()
+            .for_each(|m| *m = step(*m, None).0);
+        return (mean, None);
+    };
+    assert_same_size(&mean, &grain);
+
+    mean.pixels
+        .par_iter_mut()
+        .zip(grain.pixels.par_iter_mut())
+        .for_each(|(m, g)| {
+            let (mean, grain) = step(*m, Some(*g));
+            *m = mean;
+            *g = grain.expect("a grain in, a grain out");
+        });
+
+    (mean, Some(grain))
+}
+
+/// Grain belongs to an image of its own size.
+fn assert_same_size(image: &Image, grain: &Image) {
+    assert_eq!(
+        (grain.width, grain.height),
+        (image.width, image.height),
+        "grain the size of its image",
+    );
 }
 
 /// The log10 light a channel saw, as the response table reads it.
@@ -309,6 +335,10 @@ fn log_light(light: Pixel) -> Pixel {
 /// Print dye amounts under the viewing light, or scene exposures
 /// through their matrix, grain on them → encoded output RGB.
 pub fn view(plan: &Plan, value: Image, grain: Option<&Image>) -> Image {
+    if let Some(grain) = grain {
+        assert_same_size(&value, grain);
+    }
+
     let width = value.width;
     let mut output = value;
     output.update(|x, y, value| {

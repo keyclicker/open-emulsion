@@ -109,11 +109,11 @@ than the open gate.
   ([note 3](03-image-structure.md)).
 - Grain leaves the mean colour alone: a flat patch with grain averages
   to the grainless one within 0.5 % from 1.5 to 140 µm per pixel,
-  wherever the display does not clip the noise
-  ([note 3](03-image-structure.md)).
+  wherever the display does not clip the noise; where it does, within
+  30 % ([note 3](03-image-structure.md)).
 - A scan inverted exactly returns the scene's gray scale: gamma
   1.0001.
-- The GPU and the CPU reference agree within 1.6·10⁻⁵ of display
+- The GPU and the CPU reference agree within 2.6·10⁻⁵ of display
   range on every stage and recipe tested, on two drivers.
 
 ## 2. Disagreements

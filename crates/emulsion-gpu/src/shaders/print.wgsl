@@ -71,32 +71,24 @@ struct Params {
 
 @group(0) @binding(4) var output: texture_storage_2d<rgba32float, write>;
 
-/// What the three channels looking at dye stack `stack` see when it
-/// holds `amounts`: its spectral transmittance under their weights.
-fn seen(stack: u32, amounts: vec3<f32>) -> vec3<f32> {
-    var sum = vec3(0.0);
-
-    for (var i = 0u; i < BANDS; i++) {
-        let band = params.stacks[stack][i];
-        let density = band.dyes.w
-            + amounts.x * band.dyes.x
-            + amounts.y * band.dyes.y
-            + amounts.z * band.dyes.z;
-
-        sum += band.weights.xyz * exp(-LN_10 * density);
-    }
-
-    return sum;
+/// What three channels see of a dye stack, and the change in it a
+/// change of the dye amounts makes.
+struct Seen {
+    mean: vec3<f32>,
+    change: vec3<f32>,
 }
 
-/// The change in `seen(stack, amounts)` that a small change of the
-/// amounts makes: `render::transmittance_change` under the weights.
-fn seen_change(
+/// What the three channels looking at dye stack `stack` see when it
+/// holds `amounts`: its spectral transmittance under their weights.
+/// With `grained`, also what `change` in the amounts changes of it:
+/// `render::transmittance_change` under the weights.
+fn seen(
     stack: u32,
     amounts: vec3<f32>,
     change: vec3<f32>,
-) -> vec3<f32> {
-    var sum = vec3(0.0);
+    grained: bool,
+) -> Seen {
+    var result = Seen(vec3(0.0), vec3(0.0));
 
     for (var i = 0u; i < BANDS; i++) {
         let band = params.stacks[stack][i];
@@ -104,15 +96,19 @@ fn seen_change(
             + amounts.x * band.dyes.x
             + amounts.y * band.dyes.y
             + amounts.z * band.dyes.z;
-        let more = change.x * band.dyes.x
-            + change.y * band.dyes.y
-            + change.z * band.dyes.z;
-
         let transmittance = exp(-LN_10 * density);
-        sum += band.weights.xyz * (transmittance * (-LN_10 * more));
+
+        result.mean += band.weights.xyz * transmittance;
+        if grained {
+            let more = change.x * band.dyes.x
+                + change.y * band.dyes.y
+                + change.z * band.dyes.z;
+            result.change +=
+                band.weights.xyz * (transmittance * (-LN_10 * more));
+        }
     }
 
-    return sum;
+    return result;
 }
 
 /// The log10 light a channel saw, as the response table reads it.
@@ -169,12 +165,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // What each printer or scanner channel sees of the negative
     if stage == STAGE_ALL || stage == STAGE_SEE {
-        if grained {
-            change = seen_change(NEGATIVE, value, change);
-        }
-        if !writes_grain {
-            value = seen(NEGATIVE, value);
-        }
+        let negative = seen(NEGATIVE, value, change, grained);
+        value = negative.mean;
+        change = negative.change;
     }
     if stage == STAGE_SEE {
         textureStore(output, pixel, vec4(select(value, change, writes_grain), 1.0));
@@ -198,11 +191,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     if params.direct != 0u {
         linear = transform(params.to_rgb, value + change);
     } else {
-        var xyz = seen(POSITIVE, value);
-        if grained {
-            xyz += seen_change(POSITIVE, value, change);
-        }
-        linear = transform(params.to_rgb, xyz) + params.flare;
+        let print = seen(POSITIVE, value, change, grained);
+        linear = transform(params.to_rgb, print.mean + print.change)
+            + params.flare;
     }
 
     // Negative light does not exist

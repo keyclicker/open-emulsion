@@ -322,7 +322,7 @@ fn grain_leaves_the_mean_colour_alone_at_any_pixel_size() {
     // figure; a patch of them must still average to the grainless
     // patch, through a print and through an inverted scan. Where the
     // noise reaches below black the display clips it, and the mean
-    // with it: those channels are not this test's business
+    // with it: there, only as far as note 3 says
     let side = 256;
     let space = RgbSpace::parse("linear-srgb").unwrap();
     let scan = Recipe::preset(&Library::Embedded, "vision3_500t_scan").unwrap();
@@ -357,14 +357,15 @@ fn grain_leaves_the_mean_colour_alone_at_any_pixel_size() {
                 for k in 0..3 {
                     let channel = || grainy.pixels.iter().map(|p| p[k] as f64);
                     let clipped = channel().filter(|&v| v <= 0.0).count();
-                    if clipped as f64 > 0.002 * count {
-                        continue;
-                    }
+                    let limit = match clipped as f64 > 0.002 * count {
+                        true => 0.3,
+                        false => 0.005,
+                    };
 
                     let mean = channel().sum::<f64>() / count;
                     let error = mean / expected[k] as f64 - 1.0;
                     assert!(
-                        error.abs() < 0.005,
+                        error.abs() < limit,
                         "{name}, {format} mm, {colour:?}, channel {k}: {error:+.4}"
                     );
                 }

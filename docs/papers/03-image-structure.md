@@ -204,11 +204,14 @@ every stage without grain. The grain travels beside it as an image of
 its own, zero-mean, and each stage passes it on through its derivative
 at the mean: `dT = −ln 10 · T · Σ dye · da` through a dye stack, the
 slope of the response curve through the print or the inversion. At
-the display the two are added. To first order this is the grain of
-the nonlinear chain; its mean is zero at every stage, so a patch
-averages to its grainless colour at any pixel size: within 0.5 % at
-1.5, 6 and 140 µm per pixel, through a print and through an inverted
-scan (`grain_leaves_the_mean_colour_alone_at_any_pixel_size` in
+the display the two are added. This is the grain of the nonlinear
+chain to first order, close to it while a pixel's noise is small next
+to its light. Its mean is zero at every stage, so a patch averages to
+its grainless colour at any pixel size, up to what the display clips:
+within 0.5 % at 1.5, 6 and 140 µm per pixel, through a print and
+through an inverted scan, on every channel the display clips on fewer
+than 0.2 % of pixels
+(`grain_leaves_the_mean_colour_alone_at_any_pixel_size` in
 `crates/emulsion-core/tests/pipeline.rs`).
 
 The print stock's own grain is added to the print's dye amounts the
@@ -226,11 +229,15 @@ to 22 % on Vision3 50D, and from 30 % to 34 % on 500T.
 ## What is not modelled
 
 - The skew of grain in light. First-order grain is symmetric where
-  real grain is not: transmittance cannot go below 0. Where a pixel's
-  rms approaches its mean the display clips the noise below black,
-  and the mean with it. That is the coarse blue grain of 2383 and of
-  Vision3's blue record at pixels of a few µm: the blue of grays, and
-  more of colours with little blue, rises.
+  real grain is not: transmittance cannot go below 0, and steep curves
+  (a scan's inversion most) stretch the bright side of real grain.
+  Where a pixel's rms approaches its mean, first-order grain is
+  weaker than the real thing, and reaches below black, where the
+  display clips it and the mean with it. That is the coarse blue grain
+  of 2383 and of Vision3's blue record at pixels of a few µm: the blue
+  of grays rises by a few per cent, that of colours with little blue
+  by up to 30 % (the same test). Keeping the mean here too needs the
+  grain's variance carried through the stages beside it.
 - The mean shift of a real print of a grainy negative. Its curve
   responds to the light at the scale of its own grain, so a grainy
   negative prints slightly differently from a smooth one of the same
