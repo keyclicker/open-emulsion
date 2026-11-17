@@ -137,18 +137,26 @@ function scene(raw) {
  */
 const crashed = (error) => error instanceof WebAssembly.RuntimeError;
 
-/** A wasm `Frame` as a plain object; `data` is an `ArrayBuffer`. */
+/**
+ * A wasm `Frame` as a plain object: `data` is RGBA pixels as an
+ * `ArrayBuffer`, or a file as a `Blob`, which the page gets without a
+ * copy either way.
+ */
 function frame(raw) {
-  return {
+  const plain = {
     width: raw.width,
     height: raw.height,
     pixelUm: raw.pixel_um,
     planMs: raw.plan_ms,
     renderMs: raw.render_ms,
     steps: raw.steps,
-    // Last: taking the bytes spends the frame
-    data: raw.data().buffer,
   };
+
+  // Last: taking the picture spends the frame
+  const data = raw.data();
+  plain.data = data instanceof Blob ? data : data.buffer;
+
+  return plain;
 }
 
 // ---------------------------------------------------------------------

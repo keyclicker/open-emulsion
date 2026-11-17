@@ -5,9 +5,12 @@
 //! recipe, and the plan is executed by `emulsion-gpu` where there is a
 //! GPU, by the CPU reference where there is none.
 
+use std::io::Write;
 use std::time::Duration;
 
 use emulsion_core::colorimetry::RgbSpace;
+use emulsion_core::file::Png16;
+use emulsion_core::image::Rows;
 use emulsion_core::{Image, Library, Plan, Planner, Recipe, chart, render};
 use emulsion_gpu::Renderer;
 // `std::time::Instant` where there is one, the browser's clock where
@@ -59,10 +62,11 @@ pub struct Shown<'a> {
     pub space: &'a str,
 }
 
-/// A finished render and what it took.
+/// What a finished render was and what it took. Its pixels went to
+/// the rows it was rendered into.
 pub struct Render {
-    /// Encoded output.
-    pub image: Image,
+    /// Width and height, pixels.
+    pub size: (usize, usize),
     /// µm of film per pixel.
     pub pixel_um: f64,
     /// Time to resolve the recipe.
@@ -211,16 +215,25 @@ impl Engine {
             .map(|rgb| rgb.map(|v| encoding.encode(v.max(0.0) as f64) as f32)))
     }
 
-    /// Develop the scene through `recipe`.
+    /// Develop the scene through `recipe` into `rows`: the encoded
+    /// output, a row at a time.
     ///
     /// `long_side` bounds the longer side of the result, in pixels; 0
     /// is the scene's full size. A smaller render is the same frame of
     /// film sampled coarser: its plan is resolved for its own pixels.
-    pub async fn render(
+    ///
+    /// On the GPU the output is never held whole: rows go to `rows` as
+    /// they are read back. `rows`' first error stops the render.
+    pub async fn render<R>(
         &mut self,
         recipe: &Recipe,
         long_side: usize,
-    ) -> Result<Render, Error> {
+        rows: &mut R,
+    ) -> Result<Render, Error>
+    where
+        R: Rows,
+        Error: From<R::Error>,
+    {
         let scene = self.scene.as_mut().ok_or(Error::NoScene)?;
         let space = scene.space.clone();
         let input = scene.sized(long_side);
@@ -235,17 +248,33 @@ impl Engine {
         )?;
         let planning = start.elapsed();
 
-        let (image, steps) = match &self.backend {
-            Backend::Gpu(renderer) => on_gpu(renderer, &plan, input).await?,
-            Backend::Cpu { .. } => on_cpu(&plan, input),
+        let steps = match &self.backend {
+            Backend::Gpu(renderer) => {
+                on_gpu(renderer, &plan, input, rows).await?
+            }
+            Backend::Cpu { .. } => on_cpu(&plan, input, rows)?,
         };
 
         Ok(Render {
-            image,
+            size: (input.width, input.height),
             pixel_um: plan.pixel_um,
             planning,
             steps,
         })
+    }
+
+    /// Develop the scene through `recipe` at full size into `file`, as
+    /// a 16-bit PNG file written as the rows come: the render, and the
+    /// file, flushed.
+    pub async fn export<W: Write + 'static>(
+        &mut self,
+        recipe: &Recipe,
+        file: W,
+    ) -> Result<(Render, W), Error> {
+        let mut png = Png16::new(file);
+        let render = self.render(recipe, 0, &mut png).await?;
+
+        Ok((render, png.finish()?))
     }
 }
 
@@ -276,31 +305,42 @@ impl Scene {
     }
 }
 
-/// Execute `plan` on the GPU: the output and the time of each step.
-async fn on_gpu(
+/// Execute `plan` on the GPU, the output going to `rows`: the time of
+/// each step.
+async fn on_gpu<R>(
     renderer: &Renderer,
     plan: &Plan,
     input: &Image,
-) -> Result<(Image, Vec<(&'static str, Duration)>), Error> {
-    let (image, timings) = renderer.render_timed(plan, input).await?;
+    rows: &mut R,
+) -> Result<Vec<(&'static str, Duration)>, Error>
+where
+    R: Rows,
+    Error: From<R::Error>,
+{
+    let timings = renderer.render_rows::<R, Error>(plan, input, rows).await?;
 
-    let steps = vec![
+    Ok(vec![
         ("upload", timings.upload),
         ("expose", timings.expose),
         ("scatter", timings.scatter),
         ("develop", timings.develop),
         ("print", timings.print),
-        ("download", timings.download),
-    ];
-    Ok((image, steps))
+        // Read back and handed to `rows`
+        ("output", timings.download),
+    ])
 }
 
-/// Execute `plan` on the CPU reference: the output and the time of
-/// each stage.
-fn on_cpu(
+/// Execute `plan` on the CPU reference, the output going to `rows`:
+/// the time of each stage.
+fn on_cpu<R>(
     plan: &Plan,
     input: &Image,
-) -> (Image, Vec<(&'static str, Duration)>) {
+    rows: &mut R,
+) -> Result<Vec<(&'static str, Duration)>, Error>
+where
+    R: Rows,
+    Error: From<R::Error>,
+{
     let mut steps = Vec::new();
     let mut since = Instant::now();
     let mut lap = |step| {
@@ -309,31 +349,46 @@ fn on_cpu(
         since = now;
     };
 
+    // Each stage takes the image before it, and lets it go
     let exposure = render::expose(plan, input);
     lap("expose");
-    let exposure = render::scatter(plan, &exposure);
+    let exposure = render::scatter(plan, exposure);
     lap("scatter");
-    let negative = render::develop(plan, &exposure);
+    let negative = render::develop(plan, exposure);
     lap("develop");
-    let image = render::print(plan, &negative);
+    let output = render::print(plan, negative);
     lap("print");
 
-    (image, steps)
+    output.write_rows(rows)?;
+    lap("output");
+
+    Ok(steps)
 }
 
 #[cfg(test)]
 mod tests {
+    use emulsion_core::image::quantized;
     use pollster::block_on;
 
     use super::*;
 
-    /// The default look, for a chart `width` pixels wide.
-    fn develop(engine: &mut Engine, width: usize, long_side: usize) -> Render {
+    /// The default look, for a chart `width` pixels wide: the output
+    /// gathered from its rows, and the render.
+    fn develop(
+        engine: &mut Engine,
+        width: usize,
+        long_side: usize,
+    ) -> (Image, Render) {
         let recipe =
             Recipe::preset(engine.library(), "vision3_500t_2383").unwrap();
         engine.show_chart(width).unwrap();
 
-        block_on(engine.render(&recipe, long_side)).unwrap()
+        let mut image = Image::new(0, 0, [0.0; 3]);
+        let render =
+            block_on(engine.render(&recipe, long_side, &mut image)).unwrap();
+        assert_eq!((image.width, image.height), render.size);
+
+        (image, render)
     }
 
     /// The largest difference between two images of one size.
@@ -361,13 +416,11 @@ mod tests {
 
         let mut cpu = block_on(Engine::new(true)).unwrap();
         assert_eq!(cpu.backend(), "cpu");
-        assert_eq!(develop(&mut cpu, 96, 0).image, reference);
+        assert_eq!(develop(&mut cpu, 96, 0).0, reference);
 
         let mut gpu = block_on(Engine::new(false)).unwrap();
         if gpu.backend() == "gpu" {
-            assert!(
-                distance(&develop(&mut gpu, 96, 0).image, &reference) < 1e-3
-            );
+            assert!(distance(&develop(&mut gpu, 96, 0).0, &reference) < 1e-3);
         }
     }
 
@@ -377,12 +430,33 @@ mod tests {
     fn reduced_renders_sample_the_same_film_coarser() {
         let mut engine = block_on(Engine::new(true)).unwrap();
 
-        let full = develop(&mut engine, 384, 0);
-        let reduced = develop(&mut engine, 384, 100);
+        let (_, full) = develop(&mut engine, 384, 0);
+        let (_, reduced) = develop(&mut engine, 384, 100);
 
-        assert_eq!((full.image.width, full.image.height), (384, 256));
-        assert_eq!((reduced.image.width, reduced.image.height), (96, 64));
+        assert_eq!(full.size, (384, 256));
+        assert_eq!(reduced.size, (96, 64));
         assert_eq!(reduced.pixel_um, 4.0 * full.pixel_um);
+    }
+
+    /// An export is the full-size render as a 16-bit PNG file, sample
+    /// for sample.
+    #[test]
+    fn exports_are_the_render_in_sixteen_bits() {
+        let mut engine = block_on(Engine::new(true)).unwrap();
+        let (image, _) = develop(&mut engine, 96, 0);
+
+        let recipe =
+            Recipe::preset(engine.library(), "vision3_500t_2383").unwrap();
+        let (render, file) =
+            block_on(engine.export(&recipe, Vec::new())).unwrap();
+
+        let read = image::load_from_memory(&file).unwrap().into_rgb16();
+        let written: Vec<u16> = quantized(&image.pixels, 65535.0)
+            .map(|v| v as u16)
+            .collect();
+        assert_eq!(render.size, (image.width, image.height));
+        assert_eq!(read.dimensions(), (96, 64));
+        assert_eq!(read.into_raw(), written);
     }
 
     /// Before any image, a render is an error and not a panic.
@@ -392,7 +466,11 @@ mod tests {
         let recipe = Recipe::new("kodak_portra_400", "kodak_vision_2383");
 
         assert!(matches!(
-            block_on(engine.render(&recipe, 0)),
+            block_on(engine.render(
+                &recipe,
+                0,
+                &mut Image::new(0, 0, [0.0; 3])
+            )),
             Err(Error::NoScene)
         ));
         assert!(matches!(engine.before(0), Err(Error::NoScene)));

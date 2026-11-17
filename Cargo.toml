@@ -24,6 +24,8 @@ console_error_panic_hook = "0.1"
 futures-channel = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "exr"] }
 include_dir = "0.7"
+js-sys = "0.3"
+png = "0.18"
 pollster = "0.4"
 rayon = "1"
 serde = { version = "1", features = ["derive"] }
@@ -32,6 +34,7 @@ thiserror = "2"
 toml = "1"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Blob", "BlobPropertyBag"] }
 web-time = "1"
 wgpu = "30"
 

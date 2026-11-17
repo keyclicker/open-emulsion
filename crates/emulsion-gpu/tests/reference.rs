@@ -231,10 +231,10 @@ fn compare(renderer: &Renderer, name: &str, recipe: &Recipe, input: &Image) {
 
     // The reference, each stage kept
     let exposure = render::expose(&plan, input);
-    let scattered = render::scatter(&plan, &exposure);
-    let curves = render::develop(&grainless, &scattered);
-    let negative = render::develop(&plan, &scattered);
-    let output = render::print(&plan, &negative);
+    let scattered = render::scatter(&plan, exposure.clone());
+    let curves = render::develop(&grainless, scattered.clone());
+    let negative = render::develop(&plan, scattered.clone());
+    let output = render::print(&plan, negative.clone());
 
     let gpu = |result: Result<Image, emulsion_gpu::Error>| {
         result.expect("the GPU renders")

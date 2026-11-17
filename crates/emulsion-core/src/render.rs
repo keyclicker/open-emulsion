@@ -3,6 +3,13 @@
 //! This is the specification of the pipeline. `emulsion-gpu` runs the
 //! same stages in WGSL and is tested against these functions, stage
 //! by stage. Arithmetic is `f32` throughout, as on the GPU.
+//!
+//! At 24 MP a full-size image is 288 MB, so memory is spent as on the
+//! GPU: a stage takes its input by value and lets each image go once
+//! it is read for the last time, and a step that needs nothing but the
+//! pixel it replaces works in place. The most held at once is four: a
+//! blur's source, its two passes, and the image it is added to or
+//! that waits for it.
 
 use crate::colorimetry::Encoding;
 use crate::image::{Image, Pixel};
@@ -21,10 +28,10 @@ const DARKEST: f32 = 1e-12;
 
 /// Run the whole pipeline: scene-linear input → encoded output.
 pub fn render(plan: &Plan, input: &Image) -> Image {
-    let exposure = scatter(plan, &expose(plan, input));
-    let negative = develop(plan, &exposure);
+    let exposure = scatter(plan, expose(plan, input));
+    let negative = develop(plan, exposure);
 
-    print(plan, &negative)
+    print(plan, negative)
 }
 
 // ---------------------------------------------------------------------
@@ -81,7 +88,7 @@ fn chromaticity_lookup(table: &[Pixel], x: f32, y: f32) -> Pixel {
 // ---------------------------------------------------------------------
 
 /// Light scatter in the emulsion, then halation off the base.
-pub fn scatter(plan: &Plan, exposure: &Image) -> Image {
+pub fn scatter(plan: &Plan, exposure: Image) -> Image {
     let mut image = spread(exposure, &plan.scatter);
 
     if let Some(halation) = &plan.halation {
@@ -91,9 +98,8 @@ pub fn scatter(plan: &Plan, exposure: &Image) -> Image {
 
         // A uniform field must keep its exposure: the film's speed was
         // measured with its halation in it
-        let (width, strength) = (image.width, halation.strength);
-        image = Image::from_fn(image.width, image.height, |x, y| {
-            let direct = image.pixels[y * width + x];
+        let strength = halation.strength;
+        image.update(|x, y, direct| {
             let back = halo.sample_upscaled(x, y, halation.factor);
 
             std::array::from_fn(|k| {
@@ -107,15 +113,17 @@ pub fn scatter(plan: &Plan, exposure: &Image) -> Image {
 
 /// `Σ weight ⊙ blur(image, sigma)` over the lobes of an emulsion's
 /// scatter. No lobes, no change.
-fn spread(image: &Image, lobes: &[Lobe]) -> Image {
+fn spread(image: Image, lobes: &[Lobe]) -> Image {
     if lobes.is_empty() {
-        return image.clone();
+        return image;
     }
 
+    let width = image.width;
     let mut sum = Image::new(image.width, image.height, [0.0; 3]);
     for lobe in lobes {
         let blurred = image.blur(lobe.sigma);
-        sum = sum.zip(&blurred, |s, b| {
+        sum.update(|x, y, s| {
+            let b = blurred.pixels[y * width + x];
             std::array::from_fn(|k| s[k] + lobe.weight[k] * b[k])
         });
     }
@@ -128,30 +136,40 @@ fn spread(image: &Image, lobes: &[Lobe]) -> Image {
 // ---------------------------------------------------------------------
 
 /// Exposure → dye amounts of the negative, grain included.
-pub fn develop(plan: &Plan, exposure: &Image) -> Image {
-    let log_exposure =
-        exposure.map(|e| e.map(|v| v.max(EXPOSURE_FLOOR).log10()));
+pub fn develop(plan: &Plan, exposure: Image) -> Image {
+    let mut log_exposure = exposure;
+    log_exposure.update(|_, _, e| e.map(|v| v.max(EXPOSURE_FLOOR).log10()));
 
     // First pass: what would develop with no inhibition feedback
     let first = log_exposure.map(|u| plan.develop.sample(u));
 
     let inhibited = plan.inhibition.iter().flatten().any(|&v| v != 0.0);
     let mut amounts = match inhibited {
-        false => first,
+        false => {
+            drop(log_exposure);
+            first
+        }
         true => {
             // The inhibitor diffuses before it acts
             let spread = first.blur([plan.inhibition_sigma; 3]);
+            drop(first);
 
-            log_exposure.zip(&spread, |u, donors| {
-                let loss = transform(&plan.inhibition, donors);
+            // The corrected pass, in place of the log exposure it reads
+            let width = spread.width;
+            let mut amounts = log_exposure;
+            amounts.update(|x, y, u| {
+                let loss =
+                    transform(&plan.inhibition, spread.pixels[y * width + x]);
                 plan.develop_corrected
                     .sample(std::array::from_fn(|k| u[k] - loss[k]))
-            })
+            });
+
+            amounts
         }
     };
 
     if let Some(grain) = &plan.grain {
-        amounts = grainy(&amounts, grain);
+        amounts = grainy(amounts, grain);
     }
 
     amounts
@@ -164,7 +182,7 @@ pub fn develop(plan: &Plan, exposure: &Image) -> Image {
 /// density, the more so the smaller the pixel. A densitometer reads
 /// the light, so the published density is that of the grainy patch:
 /// the mean is shifted by `ln 10 / 2 · σ²` to keep it.
-fn grainy(amounts: &Image, grain: &GrainPlan) -> Image {
+fn grainy(amounts: Image, grain: &GrainPlan) -> Image {
     let mut field = Image::from_fn(amounts.width, amounts.height, |x, y| {
         std::array::from_fn(|c| {
             noise::gaussian(x as u32, y as u32, c as u32, grain.seed)
@@ -174,14 +192,19 @@ fn grainy(amounts: &Image, grain: &GrainPlan) -> Image {
         field = field.blur([grain.blur; 3]);
     }
 
-    amounts.zip(&field, |amount, noise| {
+    let width = field.width;
+    let mut grainy = amounts;
+    grainy.update(|x, y, amount| {
+        let noise = field.pixels[y * width + x];
         let sigma = grain.sigma.sample(amount);
 
         std::array::from_fn(|k| {
             let shift = 0.5 * LN_10 * sigma[k] * sigma[k];
             (amount[k] + sigma[k] * noise[k] + shift).max(0.0)
         })
-    })
+    });
+
+    grainy
 }
 
 // ---------------------------------------------------------------------
@@ -189,21 +212,22 @@ fn grainy(amounts: &Image, grain: &GrainPlan) -> Image {
 // ---------------------------------------------------------------------
 
 /// Dye amounts of the negative → encoded output RGB.
-pub fn print(plan: &Plan, negative: &Image) -> Image {
-    let seen = spread(&see(plan, negative), &plan.print_scatter);
+pub fn print(plan: &Plan, negative: Image) -> Image {
+    let seen = spread(see(plan, negative), &plan.print_scatter);
 
-    let mut value = respond(plan, &seen);
+    let mut value = respond(plan, seen);
     if let Some(grain) = &plan.print_grain {
-        value = grainy(&value, grain);
+        value = grainy(value, grain);
     }
 
-    view(plan, &value)
+    view(plan, value)
 }
 
 /// What each printer or scanner channel sees of the negative: its
 /// transmittance under that channel's spectral weights.
-pub fn see(plan: &Plan, negative: &Image) -> Image {
-    negative.map(|amounts| {
+pub fn see(plan: &Plan, negative: Image) -> Image {
+    let mut seen = negative;
+    seen.update(|_, _, amounts| {
         let transmittance = transmit(&plan.negative, amounts);
 
         std::array::from_fn(|k| {
@@ -211,21 +235,27 @@ pub fn see(plan: &Plan, negative: &Image) -> Image {
                 .map(|i| plan.transfer[k][i] * transmittance[i])
                 .sum()
         })
-    })
+    });
+
+    seen
 }
 
 /// What the positive makes of the light it saw: print dye amounts, or
 /// scene exposures when a scan is inverted.
-pub fn respond(plan: &Plan, seen: &Image) -> Image {
-    seen.map(|light| {
+pub fn respond(plan: &Plan, seen: Image) -> Image {
+    let mut value = seen;
+    value.update(|_, _, light| {
         plan.response.sample(light.map(|v| v.max(DARKEST).log10()))
-    })
+    });
+
+    value
 }
 
 /// Print dye amounts under the viewing light, or scene exposures
 /// through their matrix → encoded output RGB.
-pub fn view(plan: &Plan, value: &Image) -> Image {
-    value.map(|value| {
+pub fn view(plan: &Plan, value: Image) -> Image {
+    let mut output = value;
+    output.update(|_, _, value| {
         let linear = match &plan.positive {
             Positive::Direct { to_rgb } => transform(to_rgb, value),
             Positive::Print {
@@ -244,7 +274,9 @@ pub fn view(plan: &Plan, value: &Image) -> Image {
         };
 
         encode(plan.encoding, linear)
-    })
+    });
+
+    output
 }
 
 /// Spectral transmittance of three dyes on their base.

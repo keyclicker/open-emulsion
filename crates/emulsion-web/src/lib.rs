@@ -16,10 +16,18 @@ mod catalog;
 mod codec;
 mod engine;
 
-use emulsion_core::{Image, Recipe};
+use std::convert::Infallible;
+use std::io::{self, BufWriter, Write};
+
+use emulsion_core::Recipe;
 use wasm_bindgen::prelude::*;
+use web_sys::{Blob, BlobPropertyBag};
 
 use crate::catalog::Catalog;
+use crate::codec::Rgba8;
+
+/// Bytes handed to JavaScript at a time while a file is written.
+const PART_BYTES: usize = 4 << 20;
 
 /// What can go wrong between the page and the pipeline.
 #[derive(Debug, thiserror::Error)]
@@ -32,9 +40,13 @@ pub enum Error {
     #[error(transparent)]
     Gpu(#[from] emulsion_gpu::Error),
 
-    /// An image file that cannot be read, or written.
+    /// An image file that cannot be read.
     #[error("image: {0}")]
     Image(#[from] image::ImageError),
+
+    /// A picture that cannot be written as a PNG file.
+    #[error("PNG: {0}")]
+    Png(#[from] png::EncodingError),
 
     /// Recipe JSON that is not a recipe.
     #[error("recipe: {0}")]
@@ -47,6 +59,17 @@ pub enum Error {
     /// A render asked for before any image was shown.
     #[error("no image to develop yet")]
     NoScene,
+
+    /// The browser refused to make a file of bytes it was given.
+    #[error("browser: {0}")]
+    Browser(String),
+}
+
+/// What cannot go wrong, for rows that cannot fail.
+impl From<Infallible> for Error {
+    fn from(never: Infallible) -> Self {
+        match never {}
+    }
 }
 
 /// A picture for the page, and what it took to make.
@@ -65,25 +88,37 @@ pub struct Frame {
     /// The render's steps and their milliseconds, e.g.
     /// `expose 3 · scatter 40`.
     pub steps: String,
-    /// The picture: RGBA bytes or a PNG file. See [`Frame::data`].
+    /// The picture. See [`Frame::data`].
     #[wasm_bindgen(skip)]
-    pub data: Vec<u8>,
+    pub data: Picture,
+}
+
+/// What a [`Frame`] carries.
+pub enum Picture {
+    /// RGBA bytes, row by row, for a canvas.
+    Pixels(Vec<u8>),
+    /// A file, already in JavaScript's memory.
+    File(Blob),
 }
 
 #[wasm_bindgen]
 impl Frame {
-    /// The picture's bytes, moved out: the frame is spent.
-    pub fn data(self) -> Vec<u8> {
-        self.data
+    /// The picture, moved out: the frame is spent. Pixels come as a
+    /// `Uint8Array` of RGBA bytes, a file as a `Blob`.
+    pub fn data(self) -> JsValue {
+        match self.data {
+            Picture::Pixels(rgba) => js_sys::Uint8Array::from(&rgba[..]).into(),
+            Picture::File(blob) => blob.into(),
+        }
     }
 }
 
 impl Frame {
-    /// A picture that took no rendering.
-    fn still(image: &Image, data: Vec<u8>) -> Self {
+    /// A `width × height` picture that took no rendering.
+    fn still((width, height): (usize, usize), data: Picture) -> Self {
         Self {
-            width: image.width as u32,
-            height: image.height as u32,
+            width: width as u32,
+            height: height as u32,
             pixel_um: 0.0,
             plan_ms: 0.0,
             render_ms: 0.0,
@@ -93,7 +128,7 @@ impl Frame {
     }
 
     /// A render, with its picture encoded as `data`.
-    fn rendered(render: &engine::Render, data: Vec<u8>) -> Self {
+    fn rendered(render: &engine::Render, data: Picture) -> Self {
         let ms = |time: &std::time::Duration| time.as_secs_f64() * 1e3;
         let steps: Vec<String> = render
             .steps
@@ -106,7 +141,7 @@ impl Frame {
             plan_ms: ms(&render.planning),
             render_ms: render.steps.iter().map(|(_, time)| ms(time)).sum(),
             steps: steps.join(" · "),
-            ..Self::still(&render.image, data)
+            ..Self::still(render.size, data)
         }
     }
 }
@@ -246,7 +281,11 @@ impl Engine {
     pub fn before(&mut self, long_side: u32) -> Result<Frame, JsError> {
         let image = self.0.before(long_side as usize)?;
 
-        Ok(Frame::still(&image, codec::rgba8(&image)))
+        let mut canvas = Rgba8::default();
+        image.write_rows(&mut canvas).map_err(Error::from)?;
+
+        let size = (image.width, image.height);
+        Ok(Frame::still(size, Picture::Pixels(canvas.0)))
     }
 
     /// Develop the scene through `recipe` (JSON), as RGBA.
@@ -258,17 +297,61 @@ impl Engine {
         recipe: &str,
         long_side: u32,
     ) -> Result<Frame, JsError> {
-        let render = self.0.render(&parse(recipe)?, long_side as usize).await?;
+        let recipe = parse(recipe)?;
 
-        Ok(Frame::rendered(&render, codec::rgba8(&render.image)))
+        let mut canvas = Rgba8::default();
+        let render = self
+            .0
+            .render(&recipe, long_side as usize, &mut canvas)
+            .await?;
+
+        Ok(Frame::rendered(&render, Picture::Pixels(canvas.0)))
     }
 
     /// Develop the scene through `recipe` (JSON) at full size, as a
     /// 16-bit PNG file.
+    ///
+    /// The file is written as the render's rows come, straight into
+    /// JavaScript: neither the picture nor the file is ever held whole
+    /// here, where memory once taken is never given back.
     pub async fn export(&mut self, recipe: &str) -> Result<Frame, JsError> {
-        let render = self.0.render(&parse(recipe)?, 0).await?;
+        let file = BufWriter::with_capacity(PART_BYTES, Parts::default());
+        let (render, file) = self.0.export(&parse(recipe)?, file).await?;
 
-        Ok(Frame::rendered(&render, codec::png16(&render.image)?))
+        // Flushed by the export: nothing left to fail
+        let parts = file
+            .into_inner()
+            .map_err(|error| Error::Png(error.into_error().into()))?;
+        let blob = parts.blob("image/png")?;
+
+        Ok(Frame::rendered(&render, Picture::File(blob)))
+    }
+}
+
+/// Bytes written straight into JavaScript, a part per write.
+#[derive(Default)]
+struct Parts(js_sys::Array);
+
+impl Parts {
+    /// The parts as one file of MIME type `kind`.
+    fn blob(&self, kind: &str) -> Result<Blob, Error> {
+        let options = BlobPropertyBag::new();
+        options.set_type(kind);
+
+        Blob::new_with_u8_array_sequence_and_options(&self.0, &options)
+            .map_err(|refusal| Error::Browser(format!("{refusal:?}")))
+    }
+}
+
+impl Write for Parts {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.push(&js_sys::Uint8Array::from(bytes));
+
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
     }
 }
 

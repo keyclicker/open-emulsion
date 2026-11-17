@@ -5,10 +5,43 @@
 //! same recipe (tap counts, edge handling, rounding), so their outputs
 //! agree to float precision.
 
+use std::convert::Infallible;
+
 use rayon::prelude::*;
 
 /// One pixel: three records or three display primaries.
 pub type Pixel = [f32; 3];
+
+/// Every channel of `pixels` as an integer code value of `levels`
+/// steps: clamped to 0..1, scaled and rounded. What an 8-bit
+/// (`255.0`) or 16-bit (`65535.0`) file holds of encoded pixels: a
+/// whole image's, or a row's as it is written.
+pub fn quantized(
+    pixels: &[Pixel],
+    levels: f32,
+) -> impl Iterator<Item = f32> + '_ {
+    pixels
+        .iter()
+        .flatten()
+        .map(move |&v| (v.clamp(0.0, 1.0) * levels).round())
+}
+
+/// Where an image goes a row at a time: a file being written, a
+/// canvas being filled.
+///
+/// [`Rows::start`] comes first, from whatever makes the image and so
+/// knows its size; then [`Rows::row`] once per row, top to bottom.
+pub trait Rows {
+    /// What can stop the rows going in.
+    type Error;
+
+    /// Get ready for a `width × height` image.
+    fn start(&mut self, width: usize, height: usize)
+    -> Result<(), Self::Error>;
+
+    /// Take the next row: `width` pixels.
+    fn row(&mut self, pixels: &[Pixel]) -> Result<(), Self::Error>;
+}
 
 /// A row-major image of [`Pixel`]s.
 #[derive(Clone, Debug, PartialEq)]
@@ -63,6 +96,27 @@ impl Image {
         }
     }
 
+    /// Replace every pixel by `f(x, y, pixel)`, in place.
+    pub fn update(&mut self, f: impl Fn(usize, usize, Pixel) -> Pixel + Sync) {
+        let width = self.width;
+
+        self.pixels
+            .par_iter_mut()
+            .enumerate()
+            .for_each(|(i, pixel)| *pixel = f(i % width, i / width, *pixel));
+    }
+
+    /// Hand the image to `rows`, a row at a time.
+    pub fn write_rows<R: Rows>(&self, rows: &mut R) -> Result<(), R::Error> {
+        rows.start(self.width, self.height)?;
+
+        for row in self.pixels.chunks(self.width) {
+            rows.row(row)?;
+        }
+
+        Ok(())
+    }
+
     /// Combine with another image of the same size, pixel by pixel.
     pub fn zip(
         &self,
@@ -81,17 +135,6 @@ impl Image {
                 .map(|(&a, &b)| f(a, b))
                 .collect(),
         }
-    }
-
-    /// Every channel of every pixel as an integer code value of
-    /// `levels` steps: clamped to 0..1, scaled and rounded. What an
-    /// 8-bit (`255.0`) or 16-bit (`65535.0`) file holds of an encoded
-    /// image.
-    pub fn quantized(&self, levels: f32) -> impl Iterator<Item = f32> + '_ {
-        self.pixels
-            .iter()
-            .flatten()
-            .map(move |&v| (v.clamp(0.0, 1.0) * levels).round())
     }
 
     // -----------------------------------------------------------------
@@ -252,6 +295,25 @@ pub fn blur_weights(sigma: [f32; 3], radius: usize) -> Vec<Pixel> {
     }
 
     weights
+}
+
+/// An image gathered from its rows.
+impl Rows for Image {
+    type Error = Infallible;
+
+    fn start(&mut self, width: usize, height: usize) -> Result<(), Infallible> {
+        self.width = width;
+        self.height = height;
+
+        self.pixels.clear();
+        self.pixels.reserve_exact(width * height);
+        Ok(())
+    }
+
+    fn row(&mut self, pixels: &[Pixel]) -> Result<(), Infallible> {
+        self.pixels.extend_from_slice(pixels);
+        Ok(())
+    }
 }
 
 #[cfg(test)]

@@ -83,9 +83,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("\nCPU reference, {} threads", rayon_threads());
 
     let (exposure, expose) = timed(|| render::expose(&plan, &input));
-    let (scattered, scatter) = timed(|| render::scatter(&plan, &exposure));
-    let (negative, develop) = timed(|| render::develop(&plan, &scattered));
-    let (cpu, print) = timed(|| render::print(&plan, &negative));
+    let (scattered, scatter) = timed(|| render::scatter(&plan, exposure));
+    let (negative, develop) = timed(|| render::develop(&plan, scattered));
+    let (cpu, print) = timed(|| render::print(&plan, negative));
 
     let steps = [
         ("expose", expose),

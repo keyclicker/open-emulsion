@@ -338,6 +338,7 @@ name = "emulsion-core"
 version = "0.1.0"
 dependencies = [
  "include_dir",
+ "png",
  "rayon",
  "serde",
  "thiserror",
@@ -366,12 +367,15 @@ dependencies = [
  "emulsion-core",
  "emulsion-gpu",
  "image",
+ "js-sys",
+ "png",
  "pollster",
  "serde",
  "serde_json",
  "thiserror",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "web-sys",
  "web-time",
 ]
 

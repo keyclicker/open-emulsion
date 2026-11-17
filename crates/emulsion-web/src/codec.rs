@@ -1,13 +1,14 @@
 //! Image files in, display pixels and PNG files out: what
 //! `emulsion-cli` does with paths, done in memory.
 
+use std::convert::Infallible;
 use std::io::Cursor;
 
 use emulsion_core::Image;
 use emulsion_core::colorimetry::RgbSpace;
+use emulsion_core::image::{Pixel, Rows, quantized};
 use image::{
-    DynamicImage, ImageBuffer, ImageDecoder, ImageError, ImageFormat,
-    ImageReader, Rgb, RgbaImage,
+    DynamicImage, ImageDecoder, ImageError, ImageFormat, ImageReader, RgbaImage,
 };
 
 use crate::Error;
@@ -128,65 +129,50 @@ fn linear(decoded: &DynamicImage, space: &RgbSpace, budget: usize) -> Decoded {
     }
 }
 
-/// Encoded RGB as the 8-bit RGBA a canvas takes, opaque.
-pub fn rgba8(image: &Image) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(4 * image.pixels.len());
+/// Encoded RGB as the 8-bit RGBA a canvas takes, opaque: filled a row
+/// at a time, sized once at the start.
+#[derive(Default)]
+pub struct Rgba8(pub Vec<u8>);
 
-    let mut values = image.quantized(255.0).map(|v| v as u8);
-    while let (Some(r), Some(g), Some(b)) =
-        (values.next(), values.next(), values.next())
-    {
-        bytes.extend([r, g, b, u8::MAX]);
+impl Rows for Rgba8 {
+    type Error = Infallible;
+
+    fn start(&mut self, width: usize, height: usize) -> Result<(), Infallible> {
+        self.0.clear();
+        self.0.reserve_exact(4 * width * height);
+        Ok(())
     }
 
-    bytes
-}
+    fn row(&mut self, pixels: &[Pixel]) -> Result<(), Infallible> {
+        let mut values = quantized(pixels, 255.0).map(|v| v as u8);
+        while let (Some(r), Some(g), Some(b)) =
+            (values.next(), values.next(), values.next())
+        {
+            self.0.extend([r, g, b, u8::MAX]);
+        }
 
-/// Encoded RGB as a 16-bit PNG file, as the command line writes it.
-pub fn png16(image: &Image) -> Result<Vec<u8>, Error> {
-    let (width, height) = (image.width as u32, image.height as u32);
-    let data: Vec<u16> = image.quantized(65535.0).map(|v| v as u16).collect();
-
-    let mut file = Cursor::new(Vec::new());
-    ImageBuffer::<Rgb<u16>, _>::from_raw(width, height, data)
-        .expect("buffer matches dimensions")
-        .write_to(&mut file, ImageFormat::Png)?;
-
-    Ok(file.into_inner())
+        Ok(())
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use emulsion_core::file::Png16;
+
     use super::*;
 
-    /// A ramp of code values with a few out of range.
-    fn ramp() -> Image {
-        Image::from_fn(64, 3, |x, y| {
-            let v = (x as f32 - 4.0) / 50.0;
-            [v, v * 0.5, y as f32 * 0.5]
-        })
-    }
+    /// A whole image as a 16-bit PNG file, as the page writes it.
+    fn png16(image: &Image) -> Vec<u8> {
+        let mut png = Png16::new(Vec::new());
+        image.write_rows(&mut png).unwrap();
 
-    /// What `png16` writes, `decode` reads back to 16 bits.
-    #[test]
-    fn png_round_trip_keeps_sixteen_bits() {
-        let image = ramp();
-        let file = png16(&image).unwrap();
-
-        let linear = RgbSpace::parse("linear-srgb").unwrap();
-        let back = decode(&file, &linear, 0).unwrap().image;
-        assert_eq!((back.width, back.height), (64, 3));
-
-        let pairs = back.pixels.iter().flatten().zip(image.quantized(65535.0));
-        for (read, written) in pairs {
-            assert!((read * 65535.0 - written).abs() < 1e-2);
-        }
+        png.finish().unwrap()
     }
 
     /// With no space named, a PNG is sRGB: decoded through its curve.
     #[test]
     fn integer_files_default_to_srgb() {
-        let file = png16(&Image::new(2, 2, [0.5; 3])).unwrap();
+        let file = png16(&Image::new(2, 2, [0.5; 3]));
         assert_eq!(default_space(&file), "srgb");
 
         let srgb = RgbSpace::parse(default_space(&file)).unwrap();
@@ -210,7 +196,7 @@ mod tests {
         let tall = Image::from_fn(7, 2 * STRIP_ROWS + 5, |x, y| {
             [x as f32 / 7.0, (y % 97) as f32 / 97.0, 0.25]
         });
-        let file = png16(&tall).unwrap();
+        let file = png16(&tall);
         let linear = RgbSpace::parse("linear-srgb").unwrap();
 
         // 7 × 517 pixels: only blocks of three fit 560
@@ -235,11 +221,16 @@ mod tests {
         assert!(from_rgba(2, 2, vec![0; 3], &srgb, 0).is_err());
     }
 
-    /// Canvas bytes are opaque RGBA, clipped to the 8-bit range.
+    /// Canvas bytes are opaque RGBA, clipped to the 8-bit range, in a
+    /// buffer sized at the start.
     #[test]
     fn rgba_is_opaque_and_clipped() {
-        let image = Image::new(1, 1, [-0.5, 0.5, 7.0]);
+        let mut canvas = Rgba8(vec![9]);
+        Image::new(1, 2, [-0.5, 0.5, 7.0])
+            .write_rows(&mut canvas)
+            .unwrap();
 
-        assert_eq!(rgba8(&image), [0, 128, 255, 255]);
+        assert_eq!(canvas.0, [0, 128, 255, 255, 0, 128, 255, 255]);
+        assert_eq!(canvas.0.capacity(), 8);
     }
 }

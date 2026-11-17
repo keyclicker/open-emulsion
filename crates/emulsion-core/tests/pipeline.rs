@@ -59,8 +59,8 @@ fn inhibition_leaves_uniform_neutrals_on_the_datasheet_curve() {
 
     for stops in -6..=6 {
         let exposure = Image::new(16, 16, [0.18 * 2f32.powi(stops); 3]);
-        let a = render::develop(&with, &exposure).pixels[0];
-        let b = render::develop(&without, &exposure).pixels[0];
+        let a = render::develop(&with, exposure.clone()).pixels[0];
+        let b = render::develop(&without, exposure).pixels[0];
 
         for k in 0..3 {
             assert_close(a[k], b[k], 2e-3, "dye amount of a neutral");
@@ -75,7 +75,7 @@ fn interimage_steepens_a_single_record() {
     // inhibitor to hold it back
     let plan = plan(&clean(FILM, PRINT));
     let cyan = |exposure: Pixel| {
-        render::develop(&plan, &Image::new(16, 16, exposure)).pixels[0][0]
+        render::develop(&plan, Image::new(16, 16, exposure)).pixels[0][0]
     };
 
     let neutral = cyan([0.36; 3]) - cyan([0.18; 3]);

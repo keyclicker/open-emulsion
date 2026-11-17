@@ -3,6 +3,7 @@
 //!
 //! Not for the web, where the wait would never end.
 
+use emulsion_core::image::Rows;
 use emulsion_core::{Image, Plan};
 use pollster::block_on;
 
@@ -40,6 +41,21 @@ impl Renderer {
         input: &Image,
     ) -> Result<(Image, Timings), Error> {
         block_on(self.0.render_timed(plan, input))
+    }
+
+    /// [`Renderer::render_timed`] with the output handed to `rows` a
+    /// row at a time, as it is read back.
+    pub fn render_rows<R, E>(
+        &self,
+        plan: &Plan,
+        input: &Image,
+        rows: &mut R,
+    ) -> Result<Timings, E>
+    where
+        R: Rows,
+        E: From<Error> + From<R::Error>,
+    {
+        block_on(self.0.render_rows(plan, input, rows))
     }
 
     // -----------------------------------------------------------------

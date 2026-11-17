@@ -10,11 +10,14 @@
 //!    into the tables and matrices of one image.
 //! 4. [`render`]: the plan executed on the CPU. It is the
 //!    specification the GPU pipeline is tested against.
+//! 5. [`file`](mod@file): the encoded output written as a file, a row at a
+//!    time.
 
 pub mod chart;
 pub mod colorimetry;
 pub mod densitometry;
 pub mod emulsion;
+pub mod file;
 pub mod image;
 pub mod library;
 pub mod lut;

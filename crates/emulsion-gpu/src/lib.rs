@@ -27,9 +27,11 @@ mod passes;
 mod session;
 mod stages;
 
+use std::convert::Infallible;
 use std::future::Future;
 use std::time::Duration;
 
+use emulsion_core::image::Rows;
 use emulsion_core::{Image, Plan};
 // `std::time::Instant` where there is one, the browser's clock where
 // there is not
@@ -63,6 +65,13 @@ pub enum Error {
     /// The device reported an error: out of memory, most likely.
     #[error("GPU: {0}")]
     Gpu(String),
+}
+
+/// What cannot go wrong, for rows that cannot fail.
+impl From<Infallible> for Error {
+    fn from(never: Infallible) -> Self {
+        match never {}
+    }
 }
 
 /// Wall time of each step of a render, GPU work included.
@@ -124,7 +133,8 @@ impl Renderer {
         let (device, queue) = request.await?;
 
         let passes =
-            guarded(&device, async { Ok(Passes::new(&device)) }).await?;
+            guarded(&device, async { Ok::<_, Error>(Passes::new(&device)) })
+                .await?;
 
         Ok(Self {
             device,
@@ -167,6 +177,43 @@ impl Renderer {
         plan: &Plan,
         input: &Image,
     ) -> Result<(Image, Timings), Error> {
+        self.pipeline(plan, input, async |session, output| {
+            session.download(output).await
+        })
+        .await
+    }
+
+    /// [`Renderer::render_timed`] with the output handed to `rows` a
+    /// row at a time as it is read back: the output is never held whole
+    /// on this side. `rows`' first error stops the render.
+    ///
+    /// The `download` step includes the time `rows` takes.
+    pub async fn render_rows<R, E>(
+        &self,
+        plan: &Plan,
+        input: &Image,
+        rows: &mut R,
+    ) -> Result<Timings, E>
+    where
+        R: Rows,
+        E: From<Error> + From<R::Error>,
+    {
+        let read = async |session: &Session<'_>, output: &GpuImage| {
+            session.read_rows::<R, E>(output, rows).await
+        };
+        let ((), timings) = self.pipeline(plan, input, read).await?;
+
+        Ok(timings)
+    }
+
+    /// Run the whole pipeline on `input` and `read` its output off the
+    /// GPU, timing each step.
+    async fn pipeline<T, E: From<Error>>(
+        &self,
+        plan: &Plan,
+        input: &Image,
+        read: impl AsyncFnOnce(&Session<'_>, &GpuImage) -> Result<T, E>,
+    ) -> Result<(T, Timings), E> {
         let work = async {
             let mut session = self.session(input)?;
             let mut clock = Stopwatch::start();
@@ -186,7 +233,7 @@ impl Renderer {
             let output = session.print(plan, negative);
             let print = clock.lap(&session).await?;
 
-            let image = session.download(&output).await?;
+            let value = read(&session, &output).await?;
             let download = clock.lap(&session).await?;
 
             let timings = Timings {
@@ -197,7 +244,7 @@ impl Renderer {
                 print,
                 download,
             };
-            Ok((image, timings))
+            Ok((value, timings))
         };
 
         guarded(&self.device, work).await
@@ -336,11 +383,12 @@ fn usable(adapter: &wgpu::Adapter) -> bool {
 }
 
 /// Run `work` with the device's errors (out of memory, validation,
-/// internal) returned instead of panicking.
-async fn guarded<T>(
+/// internal) returned instead of panicking: as an [`Error`], into
+/// whatever error `work` has.
+async fn guarded<T, E: From<Error>>(
     device: &wgpu::Device,
-    work: impl Future<Output = Result<T, Error>>,
-) -> Result<T, Error> {
+    work: impl Future<Output = Result<T, E>>,
+) -> Result<T, E> {
     // Running out of memory invalidates what follows: it is pushed
     // first, popped last, and reported over the errors it causes
     let filters = [
@@ -358,7 +406,7 @@ async fn guarded<T>(
     }
 
     match caught {
-        Some(error) => Err(Error::Gpu(error.to_string())),
+        Some(error) => Err(Error::Gpu(error.to_string()).into()),
         None => result,
     }
 }
@@ -393,9 +441,11 @@ impl Stopwatch {
 #[cfg(test)]
 mod tests {
     use emulsion_core::colorimetry::RgbSpace;
+    use emulsion_core::image::Pixel;
     use emulsion_core::{Library, Recipe, chart};
 
     use super::*;
+    use crate::session::TEXEL_BYTES;
 
     /// A render in strips of a few rows, moved a few rows at a time,
     /// is the render done in one piece, bit for bit.
@@ -430,14 +480,58 @@ mod tests {
         };
         let whole = render(&renderer).expect("renders");
 
-        // One row of workgroups per submission, two rows per transfer
+        // One row of workgroups per submission; three rows, padded to
+        // the copy alignment, per transfer, the last strip short
+        let padded = (input.width as u64 * TEXEL_BYTES)
+            .next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as u64);
         renderer.budget = Budget {
             submit_work: 1,
-            transfer_bytes: 2 * 93 * 16,
+            transfer_bytes: 3 * padded,
         };
+        assert_ne!(input.height % 3, 0);
         let strips = render(&renderer).expect("renders");
+
+        // Read back a row at a time, in the same strips
+        let mut gathered = Image::new(0, 0, [0.0; 3]);
+        let read =
+            renderer.render_rows::<_, Error>(&plan, &input, &mut gathered);
+        pollster::block_on(read).expect("renders");
+
+        // Rows that fail in the second strip stop the render, and the
+        // renderer renders as before after it
+        let mut failing = Failing { rows: 0, fail: 5 };
+        let read =
+            renderer.render_rows::<_, Error>(&plan, &input, &mut failing);
+        let stopped = pollster::block_on(read);
+        let again = render(&renderer).expect("renders");
 
         assert!(plan.halation.is_some() && plan.grain.is_some());
         assert_eq!(whole, strips);
+        assert_eq!(whole, gathered);
+        assert!(stopped.is_err() && failing.rows == failing.fail);
+        assert_eq!(whole, again);
+    }
+
+    /// Rows that fail at the `fail`-th.
+    struct Failing {
+        rows: usize,
+        fail: usize,
+    }
+
+    impl Rows for Failing {
+        type Error = Error;
+
+        fn start(&mut self, _: usize, _: usize) -> Result<(), Error> {
+            Ok(())
+        }
+
+        fn row(&mut self, _: &[Pixel]) -> Result<(), Error> {
+            self.rows += 1;
+
+            match self.rows == self.fail {
+                true => Err(Error::Gpu("no room for the row".into())),
+                false => Ok(()),
+            }
+        }
     }
 }

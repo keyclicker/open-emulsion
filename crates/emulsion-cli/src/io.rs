@@ -1,10 +1,14 @@
 //! Image files in and out.
 
+use std::fs::File;
+use std::io::BufWriter;
 use std::path::Path;
 
 use anyhow::{Result, bail};
 use emulsion_core::Image;
 use emulsion_core::colorimetry::RgbSpace;
+use emulsion_core::file::Png16;
+use emulsion_core::image::quantized;
 use image::{ImageBuffer, Rgb};
 
 /// Read an image as scene-linear RGB in `space`'s primaries.
@@ -38,16 +42,23 @@ pub fn write(path: &Path, image: &Image) -> Result<()> {
         .to_ascii_lowercase();
 
     match extension.as_str() {
-        "png" | "tif" | "tiff" => {
-            let data: Vec<u16> =
-                image.quantized(65535.0).map(|v| v as u16).collect();
+        // The page's writer: a render saved by either is the same file
+        "png" => {
+            let mut png = Png16::new(BufWriter::new(File::create(path)?));
+            image.write_rows(&mut png)?;
+            png.finish()?;
+        }
+        "tif" | "tiff" => {
+            let data: Vec<u16> = quantized(&image.pixels, 65535.0)
+                .map(|v| v as u16)
+                .collect();
             ImageBuffer::<Rgb<u16>, _>::from_raw(width, height, data)
                 .expect("buffer matches dimensions")
                 .save(path)?;
         }
         "jpg" | "jpeg" => {
             let data: Vec<u8> =
-                image.quantized(255.0).map(|v| v as u8).collect();
+                quantized(&image.pixels, 255.0).map(|v| v as u8).collect();
             ImageBuffer::<Rgb<u8>, _>::from_raw(width, height, data)
                 .expect("buffer matches dimensions")
                 .save(path)?;

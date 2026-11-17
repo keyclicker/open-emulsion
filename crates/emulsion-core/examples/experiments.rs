@@ -2865,9 +2865,9 @@ fn grain_field(
     assert!((plan.pixel_um - pixel_um).abs() < 1e-9);
 
     let scene = Image::new(FIELD, FIELD, [0.18; 3]);
-    let exposure = render::scatter(&plan, &render::expose(&plan, &scene));
-    let negative = render::develop(&plan, &exposure);
-    let print = render::print(&plan, &negative);
+    let exposure = render::scatter(&plan, render::expose(&plan, &scene));
+    let negative = render::develop(&plan, exposure);
+    let print = render::print(&plan, negative.clone());
 
     Some((negative, print))
 }
@@ -3141,8 +3141,8 @@ fn develop_pattern(
     let pattern = Image::from_fn(SWEEP, 4, |x, _| {
         [exposure(x as f64 * FINE_UM) as f32; 3]
     });
-    let scattered = render::scatter(plan, &pattern);
-    let developed = render::develop(plan, &scattered);
+    let scattered = render::scatter(plan, pattern);
+    let developed = render::develop(plan, scattered.clone());
 
     let middle = |image: &Image| -> Vec<Vec3> {
         image.pixels[SWEEP..2 * SWEEP]

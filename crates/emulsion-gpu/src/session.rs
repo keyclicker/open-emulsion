@@ -3,7 +3,7 @@
 
 use bytemuck::Pod;
 use emulsion_core::Image;
-use emulsion_core::image::Pixel;
+use emulsion_core::image::{Pixel, Rows};
 use futures_channel::oneshot;
 use rayon::prelude::*;
 use wgpu::util::DeviceExt;
@@ -13,7 +13,7 @@ use crate::params::{Vec4, vec4};
 use crate::passes::{FORMAT, Pass, Passes, WORKGROUP};
 
 /// Bytes of one texel.
-const TEXEL_BYTES: u64 = size_of::<Vec4>() as u64;
+pub const TEXEL_BYTES: u64 = size_of::<Vec4>() as u64;
 
 /// How much the GPU is given at a time, whatever the size of the
 /// image.
@@ -343,10 +343,32 @@ impl<'a> Session<'a> {
 
     /// Copy `image` back from the GPU.
     pub async fn download(&self, image: &GpuImage) -> Result<Image, Error> {
+        let mut gathered = Image::new(0, 0, [0.0; 3]);
+        self.read_rows::<_, Error>(image, &mut gathered).await?;
+
+        Ok(gathered)
+    }
+
+    /// Copy `image` back from the GPU a strip at a time, and hand it to
+    /// `rows` a row at a time as it arrives.
+    ///
+    /// Only a strip and a row are held at once: what `rows` keeps of
+    /// them is up to it. Its first error stops the readback.
+    pub async fn read_rows<R, E>(
+        &self,
+        image: &GpuImage,
+        rows: &mut R,
+    ) -> Result<(), E>
+    where
+        R: Rows,
+        E: From<Error> + From<R::Error>,
+    {
         let (width, height) = image.size();
+        rows.start(width as usize, height as usize)?;
 
         // Rows in a buffer are padded to the copy alignment
-        let row_bytes = (width as u64 * TEXEL_BYTES)
+        let texel_bytes = (width as u64 * TEXEL_BYTES) as usize;
+        let row_bytes = (texel_bytes as u64)
             .next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as u64);
         let budget = self
             .budget
@@ -361,9 +383,9 @@ impl<'a> Session<'a> {
             mapped_at_creation: false,
         });
 
-        let mut pixels = Vec::with_capacity(width as usize * height as usize);
+        let mut pixels = Vec::with_capacity(width as usize);
         for first_row in (0..height).step_by(strip_rows as usize) {
-            let rows = strip_rows.min(height - first_row);
+            let strip = strip_rows.min(height - first_row);
 
             let mut encoder = self.device.create_command_encoder(
                 &wgpu::CommandEncoderDescriptor {
@@ -385,32 +407,30 @@ impl<'a> Session<'a> {
                         rows_per_image: None,
                     },
                 },
-                extent(width, rows),
+                extent(width, strip),
             );
             self.queue.submit([encoder.finish()]);
 
-            let bytes = self.map(&staging, row_bytes * rows as u64).await?;
-            for row in bytes.chunks_exact(row_bytes as usize) {
-                let texels = &row[..(width as u64 * TEXEL_BYTES) as usize];
-
-                pixels.extend(texels.chunks_exact(TEXEL_BYTES as usize).map(
-                    |texel| {
+            let bytes = self.map(&staging, row_bytes * strip as u64).await?;
+            for texels in bytes.chunks_exact(row_bytes as usize) {
+                let texels = texels[..texel_bytes]
+                    .chunks_exact(TEXEL_BYTES as usize)
+                    .map(|texel| {
                         let [r, g, b, _]: Vec4 =
                             bytemuck::pod_read_unaligned(texel);
                         [r, g, b]
-                    },
-                ));
+                    });
+
+                pixels.clear();
+                pixels.extend(texels);
+                rows.row(&pixels)?;
             }
 
             drop(bytes);
             staging.unmap();
         }
 
-        Ok(Image {
-            width: width as usize,
-            height: height as usize,
-            pixels,
-        })
+        Ok(())
     }
 
     /// Map the first `size` bytes of `staging` for reading, once the
