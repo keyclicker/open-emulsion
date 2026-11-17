@@ -198,7 +198,7 @@ impl Renderer {
         R: Rows,
         E: From<Error> + From<R::Error>,
     {
-        let read = async |session: &Session<'_>, output: &GpuImage| {
+        let read = async |session: &Session<'_>, output: &GpuImage<'_>| {
             session.read_rows::<R, E>(output, rows).await
         };
         let ((), timings) = self.pipeline(plan, input, read).await?;
@@ -212,10 +212,10 @@ impl Renderer {
         &self,
         plan: &Plan,
         input: &Image,
-        read: impl AsyncFnOnce(&Session<'_>, &GpuImage) -> Result<T, E>,
+        read: impl AsyncFnOnce(&Session<'_>, &GpuImage<'_>) -> Result<T, E>,
     ) -> Result<(T, Timings), E> {
         let work = async {
-            let mut session = self.session(input)?;
+            let session = self.session(input)?;
             let mut clock = Stopwatch::start();
 
             let source = session.upload(input);
@@ -298,13 +298,13 @@ impl Renderer {
     async fn stage(
         &self,
         input: &Image,
-        stage: impl FnOnce(&mut Session, GpuImage) -> GpuImage,
+        stage: impl for<'s> FnOnce(&'s Session, GpuImage<'s>) -> GpuImage<'s>,
     ) -> Result<Image, Error> {
         let work = async {
-            let mut session = self.session(input)?;
+            let session = self.session(input)?;
 
             let source = session.upload(input);
-            let output = stage(&mut session, source);
+            let output = stage(&session, source);
 
             session.download(&output).await
         };
@@ -396,13 +396,17 @@ async fn guarded<T, E: From<Error>>(
         wgpu::ErrorFilter::Internal,
         wgpu::ErrorFilter::Validation,
     ];
-    let scopes = filters.map(|filter| device.push_error_scope(filter));
+    let mut scopes = filters.map(|filter| device.push_error_scope(filter));
+
+    // Scopes must be popped last first, and an array drops first first:
+    // reversed, a render dropped mid-flight pops them as it should
+    scopes.reverse();
 
     let result = work.await;
 
     let mut caught = None;
-    for scope in scopes.into_iter().rev() {
-        caught = scope.pop().await.or(caught);
+    for errors in scopes.map(wgpu::ErrorScopeGuard::pop) {
+        caught = errors.await.or(caught);
     }
 
     match caught {
@@ -443,6 +447,8 @@ mod tests {
     use emulsion_core::colorimetry::RgbSpace;
     use emulsion_core::image::Pixel;
     use emulsion_core::{Library, Recipe, chart};
+
+    use std::task::{Context, Waker};
 
     use super::*;
     use crate::session::TEXEL_BYTES;
@@ -510,6 +516,27 @@ mod tests {
         assert_eq!(whole, gathered);
         assert!(stopped.is_err() && failing.rows == failing.fail);
         assert_eq!(whole, again);
+    }
+
+    /// A render dropped mid-flight leaves the device's error scopes as
+    /// they were: its own go, last first.
+    #[test]
+    fn a_dropped_render_pops_its_scopes() {
+        let renderer = match pollster::block_on(Renderer::new()) {
+            Ok(renderer) => renderer,
+            Err(error) => return println!("skipped: {error}"),
+        };
+
+        let never = std::future::pending::<Result<(), Error>>();
+        let mut render = Box::pin(guarded(&renderer.device, never));
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(render.as_mut().poll(&mut context).is_pending());
+        drop(render);
+
+        let scope = renderer
+            .device
+            .push_error_scope(wgpu::ErrorFilter::Validation);
+        assert!(pollster::block_on(scope.pop()).is_none());
     }
 
     /// Rows that fail at the `fail`-th.

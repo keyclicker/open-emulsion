@@ -62,7 +62,11 @@ impl Session<'_> {
     // -----------------------------------------------------------------
 
     /// Scene-linear RGB → exposure of the three records.
-    pub fn expose(&mut self, plan: &Plan, input: GpuImage) -> GpuImage {
+    pub fn expose<'s>(
+        &'s self,
+        plan: &Plan,
+        input: GpuImage<'s>,
+    ) -> GpuImage<'s> {
         let params = self.uniform(&params::Expose {
             input_to_xyz: matrix(&plan.input_to_xyz),
         });
@@ -86,7 +90,11 @@ impl Session<'_> {
     // -----------------------------------------------------------------
 
     /// Light scatter in the emulsion, then halation off the base.
-    pub fn scatter(&mut self, plan: &Plan, exposure: GpuImage) -> GpuImage {
+    pub fn scatter<'s>(
+        &'s self,
+        plan: &Plan,
+        exposure: GpuImage<'s>,
+    ) -> GpuImage<'s> {
         let mut image = exposure;
 
         if !plan.scatter.is_empty() {
@@ -101,9 +109,13 @@ impl Session<'_> {
 
     /// `Σ weight ⊙ blur(image, sigma)` over `lobes`, which are not
     /// empty.
-    fn scatter_lobes(&mut self, image: GpuImage, lobes: &[Lobe]) -> GpuImage {
+    fn scatter_lobes<'s>(
+        &'s self,
+        image: GpuImage<'s>,
+        lobes: &[Lobe],
+    ) -> GpuImage<'s> {
         let mut image = Some(image);
-        let mut sum: Option<GpuImage> = None;
+        let mut sum: Option<GpuImage<'s>> = None;
 
         for (index, lobe) in lobes.iter().enumerate() {
             let taps = self.taps(lobe.sigma);
@@ -136,7 +148,11 @@ impl Session<'_> {
 
     /// Halation: the image, shrunk, spread by the kernel and mixed
     /// back in.
-    fn halate(&mut self, image: GpuImage, halation: &HalationPlan) -> GpuImage {
+    fn halate<'s>(
+        &'s self,
+        image: GpuImage<'s>,
+        halation: &HalationPlan,
+    ) -> GpuImage<'s> {
         // At factor 1 the image is its own downsample
         let halo = match halation.factor {
             0 | 1 => self.convolve(&image, halation),
@@ -170,7 +186,7 @@ impl Session<'_> {
     }
 
     /// `Image::downsample`.
-    fn downsample(&mut self, source: &GpuImage, factor: usize) -> GpuImage {
+    fn downsample(&self, source: &GpuImage<'_>, factor: usize) -> GpuImage<'_> {
         let params = self.uniform(&params::Downsample {
             factor: factor as u32,
             pad: [0; 3],
@@ -194,10 +210,10 @@ impl Session<'_> {
 
     /// `Image::convolve` with the halation kernel.
     fn convolve(
-        &mut self,
-        source: &GpuImage,
+        &self,
+        source: &GpuImage<'_>,
         halation: &HalationPlan,
-    ) -> GpuImage {
+    ) -> GpuImage<'_> {
         let params = self.uniform(&params::Convolve {
             radius: halation.radius as i32,
             pad: [0; 3],
@@ -222,7 +238,11 @@ impl Session<'_> {
 
     /// `Image::blur`: both passes, or none when no sigma reaches a
     /// neighbour.
-    fn blur(&mut self, source: GpuImage, sigma: [f32; 3]) -> GpuImage {
+    fn blur<'s>(
+        &'s self,
+        source: GpuImage<'s>,
+        sigma: [f32; 3],
+    ) -> GpuImage<'s> {
         let taps = self.taps(sigma);
         if taps.radius == 0 {
             return source;
@@ -248,13 +268,13 @@ impl Session<'_> {
     /// One pass of a blur along `direction`: `gain ⊙ Σ taps`, added
     /// to `base` if there is one.
     fn blur_pass(
-        &mut self,
-        source: &GpuImage,
+        &self,
+        source: &GpuImage<'_>,
         taps: &Taps,
         direction: [i32; 2],
         gain: Pixel,
-        base: Option<&GpuImage>,
-    ) -> GpuImage {
+        base: Option<&GpuImage<'_>>,
+    ) -> GpuImage<'_> {
         let params = self.uniform(&params::Blur {
             gain: vec4(gain),
             direction,
@@ -282,7 +302,11 @@ impl Session<'_> {
     // -----------------------------------------------------------------
 
     /// Exposure → dye amounts of the negative, grain included.
-    pub fn develop(&mut self, plan: &Plan, exposure: GpuImage) -> GpuImage {
+    pub fn develop<'s>(
+        &'s self,
+        plan: &Plan,
+        exposure: GpuImage<'s>,
+    ) -> GpuImage<'s> {
         // First pass: what would develop with no inhibition feedback
         let first = self.develop_pass(&exposure, &plan.develop, None);
 
@@ -314,11 +338,11 @@ impl Session<'_> {
     /// One pass through `curves`, at the log exposure the `inhibitor`
     /// (its matrix and the blurred dye amounts it acts by) leaves.
     fn develop_pass(
-        &mut self,
-        exposure: &GpuImage,
+        &self,
+        exposure: &GpuImage<'_>,
         curves: &Lut,
-        inhibitor: Option<(&plan::Matrix, &GpuImage)>,
-    ) -> GpuImage {
+        inhibitor: Option<(&plan::Matrix, &GpuImage<'_>)>,
+    ) -> GpuImage<'_> {
         // The slot of absent donors still wants an image
         let (inhibition, donors) = match inhibitor {
             Some((inhibition, donors)) => (matrix(inhibition), donors),
@@ -345,7 +369,11 @@ impl Session<'_> {
     }
 
     /// Dye amounts + the noise field at the rms each amount has.
-    fn grain(&mut self, amounts: GpuImage, grain: &GrainPlan) -> GpuImage {
+    fn grain<'s>(
+        &'s self,
+        amounts: GpuImage<'s>,
+        grain: &GrainPlan,
+    ) -> GpuImage<'s> {
         let params = self.uniform(&params::Noise {
             seed: grain.seed,
             pad: [0; 3],
@@ -379,7 +407,11 @@ impl Session<'_> {
     // -----------------------------------------------------------------
 
     /// Dye amounts of the negative → encoded output RGB.
-    pub fn print(&mut self, plan: &Plan, negative: GpuImage) -> GpuImage {
+    pub fn print<'s>(
+        &'s self,
+        plan: &Plan,
+        negative: GpuImage<'s>,
+    ) -> GpuImage<'s> {
         // Nothing spatial in the print stock: one pass does it all
         if plan.print_scatter.is_empty() && plan.print_grain.is_none() {
             return self.print_pass(plan, negative, params::STAGE_ALL);
@@ -399,12 +431,12 @@ impl Session<'_> {
     }
 
     /// One step of the positive: `stage` is a `params::STAGE_*`.
-    fn print_pass(
-        &mut self,
+    fn print_pass<'s>(
+        &'s self,
         plan: &Plan,
-        source: GpuImage,
+        source: GpuImage<'s>,
         stage: u32,
-    ) -> GpuImage {
+    ) -> GpuImage<'s> {
         let params = self.uniform(&params::Print::new(plan, stage));
         let lut = self.table(&params::lut(&plan.response));
 
