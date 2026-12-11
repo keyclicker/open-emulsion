@@ -146,3 +146,9 @@ checksum. Standard tables come from CIE (CC BY-SA 4.0), ISO 5-3, ISO
 7589 and SMPTE ST 2065-2; `data/reference/index.toml` lists every
 source. Kodak, Fujifilm and their product names are trademarks of
 their owners; this project is not affiliated with them.
+
+## License
+
+The code is licensed under the [GNU AGPL v3](LICENSE) only
+(`AGPL-3.0-only`). Datasheet values and standard tables in `data/`
+keep the terms of their sources, listed above.

@@ -2,6 +2,7 @@
 name = "oe-reference"
 version = "0.1.0"
 description = "Fetch standard tables and device spectra into data/reference"
+license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.0",

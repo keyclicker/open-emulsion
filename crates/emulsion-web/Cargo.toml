@@ -4,6 +4,7 @@ description = "Film emulation: the pipeline for a web page (WebAssembly)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 
 [lib]
 # The wasm module, and a library `cargo test` can link

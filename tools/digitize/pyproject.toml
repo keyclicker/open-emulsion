@@ -2,6 +2,7 @@
 name = "oe-digitize"
 version = "0.1.0"
 description = "Lift curves out of film datasheets into data/stocks"
+license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 dependencies = ["pymupdf>=1.24", "numpy>=2.0", "pillow>=10.0"]
 

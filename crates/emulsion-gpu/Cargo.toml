@@ -4,6 +4,7 @@ description = "Film emulation: wgpu pipeline"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 
 [dependencies]
 emulsion-core.workspace = true
