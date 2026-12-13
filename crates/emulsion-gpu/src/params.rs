@@ -128,7 +128,8 @@ pub struct Develop {
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Noise {
     pub seed: u32,
-    pub pad: [u32; 3],
+    pub first: u32,
+    pub pad: [u32; 2],
 }
 
 /// `grain.wgsl`.
@@ -136,7 +137,8 @@ pub struct Noise {
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Grain {
     pub accumulate: u32,
-    pub pad: [u32; 3],
+    pub gain: f32,
+    pub pad: [u32; 2],
 }
 
 // ---------------------------------------------------------------------

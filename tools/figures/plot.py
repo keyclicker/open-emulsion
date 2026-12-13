@@ -1075,6 +1075,7 @@ def grain_fields(tables, pixel_um=6.0, zoom=4):
 def grain_selwyn(tables, record="g"):
     """Noise of the rendered negative against the area it is averaged over."""
     selwyn = tables["h_grain_selwyn"].where(record=record)
+    aperture = tables["h_grain_aperture"]
     stocks = selwyn.unique("stock")
 
     fig, ax = figure(4.2, width=6.4)
@@ -1082,10 +1083,19 @@ def grain_selwyn(tables, record="g"):
     for stock, colour in zip(stocks, SERIES):
         rows = selwyn.where(stock=stock)
 
-        law = rows.where(pixel_um="6.000000")
-        side = np.array([1.0, 300.0])
-        constant = law["selwyn"][0] * law["box_um"][0]
-        ax.plot(side, constant / side, color=colour, linewidth=0.8)
+        # The published figure: what Selwyn's law gives on 48 µm
+        at_48 = rows.where(pixel_um="6.000000", box_um="48.000000")
+        published = at_48["selwyn"][0] * 48 / np.sqrt(np.pi * 24**2)
+
+        side = aperture["side_um"]
+        ax.plot(
+            side,
+            published * aperture["selwyn"],
+            color=colour,
+            linewidth=0.7,
+            linestyle=(0, (4, 2)),
+        )
+        ax.plot(side, published * aperture["model"], color=colour)
 
         for pixel, fill in (("6.000000", colour), ("1.500000", "white")):
             points = rows.where(pixel_um=pixel)
@@ -1099,9 +1109,13 @@ def grain_selwyn(tables, record="g"):
                 markersize=4.5,
             )
 
+    ax.axvline(48, color=MUTED, linewidth=0.6, linestyle=":")
+    ax.text(50, 0.15, "the 48 µm\naperture's area", color=MUTED, va="top")
+
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xlim(1, 300)
+    ax.set_ylim(0.0007, 0.2)
     ax.set_xticks([1, 3, 10, 30, 100, 300], ["1", "3", "10", "30", "100", "300"])
     ax.minorticks_off()
     ax.set_xlabel("side of the averaging box, µm")
@@ -1111,7 +1125,15 @@ def grain_selwyn(tables, record="g"):
         Line2D([], [], color=colour, label=name(stock))
         for stock, colour in zip(stocks, SERIES)
     ] + [
-        Line2D([], [], color=INK, linewidth=0.8, label="Selwyn's law"),
+        Line2D(
+            [],
+            [],
+            color=INK,
+            linewidth=0.7,
+            linestyle=(0, (4, 2)),
+            label="Selwyn's law",
+        ),
+        Line2D([], [], color=INK, label="dye clouds"),
         Line2D([], [], color=INK, marker="o", linestyle="", label="6 µm pixels"),
         Line2D(
             [],
@@ -1126,6 +1148,55 @@ def grain_selwyn(tables, record="g"):
     ax.legend(handles=handles, loc="lower left")
 
     save(fig, "grain_selwyn")
+
+
+def grain_spectrum(tables):
+    """Noise power spectrum of the grain: model, render, and scanned."""
+    spectrum = tables["h_grain_spectrum"]
+    frequency = spectrum["cycles_per_mm"]
+
+    fig, ax = figure(4.2, width=6.4)
+
+    ax.plot(frequency, spectrum["model"], color=INK, label="dye clouds")
+    for column, label, colour in (
+        ("single", "6.5 µm clouds", SERIES[0]),
+        ("cluster", "15 µm clusters", SERIES[1]),
+    ):
+        ax.plot(
+            frequency,
+            spectrum[column],
+            color=colour,
+            linewidth=0.8,
+            label=label,
+        )
+    ax.plot(
+        frequency,
+        spectrum["measured"],
+        "o",
+        color=INK,
+        markerfacecolor="white",
+        markeredgewidth=0.8,
+        markersize=4.5,
+        label="slit scan of a render",
+    )
+    ax.plot(
+        frequency,
+        spectrum["scanned"],
+        color=SERIES[2],
+        linestyle=(0, (4, 2)),
+        label="through the scanner's lens",
+    )
+
+    ax.set_yscale("log")
+    ax.set_xlim(0, 160)
+    ax.set_ylim(0.003, 1.5)
+    ax.set_yticks([0.01, 0.03, 0.1, 0.3, 1], ["0.01", "0.03", "0.1", "0.3", "1"])
+    ax.minorticks_off()
+    ax.set_xlabel("spatial frequency on the film, cycles/mm")
+    ax.set_ylabel("noise power, W(f) / W(0)")
+    ax.legend(loc="lower left")
+
+    save(fig, "grain_spectrum")
 
 
 DYE_OF = {"r": "cyan", "g": "magenta", "b": "yellow"}
@@ -1259,6 +1330,7 @@ def main():
     grain_sigma(tables)
     grain_fields(tables)
     grain_selwyn(tables)
+    grain_spectrum(tables)
     edge_profile(tables)
     mtf_loop(tables)
 

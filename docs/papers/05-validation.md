@@ -105,12 +105,13 @@ than the open gate.
   curve (0.002 in dye amount).
 - MTF measured on rendered sine patterns equals the fitted model
   within 0.6 %; rendered grain equals the published granularity
-  scaled by Selwyn's law within 0.8 %
+  carried to the pixel through the dye clouds within 0.2 %, and
+  reads as published through a 48 µm aperture within 2 %
   ([note 3](03-image-structure.md)).
-- Grain leaves the mean colour alone: a flat patch with grain averages
-  to the grainless one within 0.5 % from 1.5 to 140 µm per pixel,
-  wherever the display does not clip the noise; where it does, within
-  30 % ([note 3](03-image-structure.md)).
+- Grain leaves the mean colour alone: a flat gray with grain averages
+  to the grainless one within 0.4 % from 1.5 to 140 µm per pixel,
+  over twelve grain patterns; a colour whose blue the display clips,
+  within 8 % ([note 3](03-image-structure.md)).
 - A scan inverted exactly returns the scene's gray scale: gamma
   1.0001.
 - The GPU and the CPU reference agree within 2.6·10⁻⁵ of display

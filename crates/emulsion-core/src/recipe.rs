@@ -60,6 +60,11 @@ pub struct FilmSettings {
     /// Grain amount: 0 off, 1 as published.
     #[serde(default = "one")]
     pub grain: f64,
+    /// Size of the dye clouds grain is made of: 1 as modelled, 0 for
+    /// grain with no structure of its own. Wider clouds make softer,
+    /// clumpier grain; a large area reads as published either way.
+    #[serde(default = "one")]
+    pub grain_size: f64,
     /// Seed of the grain pattern.
     #[serde(default)]
     pub seed: u32,
@@ -103,6 +108,14 @@ pub struct TransferSettings {
     /// `"scanity"`, or `"camera:<camera>:<backlight>"`.
     #[serde(default = "default_scanner")]
     pub scanner: String,
+    /// The lens between negative and positive, which softens picture
+    /// and grain alike. `"auto"`: a film scanner's for a scan, an
+    /// enlarging lens for a print on paper, none for print film,
+    /// which is contact printed. `"none"`: a perfect lens. Or the
+    /// frequency on the film it passes at half contrast (MTF50) in
+    /// cycles/mm: 43 is the film scanner.
+    #[serde(default = "default_auto")]
+    pub lens: String,
     /// Scan without a print: how density becomes a positive.
     /// `"gamma"` divides density over the film base by the film's
     /// mid-scale gamma, as Cineon-style scanning does: the film's toe
@@ -229,6 +242,7 @@ impl Default for TransferSettings {
             kind: default_transfer(),
             light: default_printer(),
             scanner: default_scanner(),
+            lens: default_auto(),
             inversion: default_inversion(),
         }
     }
@@ -271,6 +285,7 @@ impl Recipe {
                 light: default_light(),
                 filter: default_filter(),
                 grain: 1.0,
+                grain_size: 1.0,
                 seed: 0,
                 halation: 1.0,
                 antihalation: default_antihalation(),

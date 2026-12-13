@@ -254,6 +254,8 @@ of section 3, with Status A in place of Status M. A contact print is
 the size of the negative, so the print stock's own scatter and grain
 (both published for Kodak's print films) are applied at the same
 scale: scatter to the light the print sees, grain to its dye amounts.
+Paper is printed through an enlarging lens and a scan is made through
+the scanner's: either softens the light the positive sees.
 Grain changes no mean short of the display's clip: it travels beside
 the image, through each stage's derivative
 ([note 3](03-image-structure.md)).

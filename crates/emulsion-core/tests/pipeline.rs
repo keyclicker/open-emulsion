@@ -1,8 +1,11 @@
 //! End-to-end properties of the CPU reference pipeline.
 
 use emulsion_core::colorimetry::RgbSpace;
+use emulsion_core::emulsion::Emulsion;
 use emulsion_core::image::{Image, Pixel};
-use emulsion_core::plan::Positive;
+use emulsion_core::plan::{Positive, grain_of};
+use emulsion_core::spectrum::Edge;
+use emulsion_core::stock::Stock;
 use emulsion_core::{Library, Plan, Recipe, render};
 
 const FILM: &str = "kodak_vision3_500t_5219";
@@ -175,7 +178,8 @@ fn paper_prints_brighter_than_projection_film() {
 #[test]
 fn grain_follows_selwyn_across_formats() {
     // The same film on a frame four times wider puts sixteen times
-    // the area under a pixel: a quarter of the rms
+    // the area under a pixel: a quarter of the rms, before the dye
+    // clouds take their share of it
     let sigma = |format: &str| {
         let mut recipe = Recipe::new(FILM, PRINT);
         recipe.film.format = format.into();
@@ -303,22 +307,175 @@ fn the_print_stock_adds_its_own_grain_and_softness() {
             .unwrap();
 
     assert!(plan.print_grain.is_some());
-    assert!(!plan.print_scatter.is_empty());
+    assert_eq!(plan.transfer_spread.len(), 2);
 
-    // Paper sheets publish neither
+    // Paper sheets publish neither: what softens the print is the
+    // enlarging lens alone
     let mut paper = Recipe::new(FILM, "kodak_endura_premier");
     paper.transfer.light = "enlarger".into();
-    let plan =
-        Plan::new(&Library::Embedded, &paper, &space, &space, 4096, 3072)
-            .unwrap();
+    let resolve = |recipe: &Recipe| {
+        Plan::new(&Library::Embedded, recipe, &space, &space, 4096, 3072)
+            .unwrap()
+    };
+    let plan = resolve(&paper);
 
     assert!(plan.print_grain.is_none());
-    assert!(plan.print_scatter.is_empty());
+    assert_eq!(plan.transfer_spread.len(), 1);
+
+    paper.transfer.lens = "none".into();
+    assert!(resolve(&paper).transfer_spread.is_empty());
+}
+
+#[test]
+fn the_transfer_has_the_lens_of_its_kind() {
+    // 6 µm pixels: Super 35 at 4K
+    let space = RgbSpace::parse("linear-srgb").unwrap();
+    let spread = |edit: &dyn Fn(&mut Recipe)| {
+        let mut recipe = Recipe::new(FILM, PRINT);
+        recipe.film.format = "24.576".into();
+        recipe.print.scatter = 0.0;
+        edit(&mut recipe);
+
+        Plan::new(&Library::Embedded, &recipe, &space, &space, 4096, 3072)
+            .unwrap()
+            .transfer_spread
+    };
+
+    // Print film is contact printed
+    assert!(spread(&|_| {}).is_empty());
+
+    // A scan: the film scanner, half contrast at 43 cycles/mm, which
+    // is a blur of 4.36 µm
+    let scan = spread(&|recipe| recipe.transfer.kind = "scan".into());
+    assert_eq!(scan.len(), 1);
+    assert_eq!(scan[0].weight, [1.0; 3]);
+    assert_close(scan[0].sigma[1], 4.358 / 6.0, 1e-3, "the scanner's blur");
+
+    // An enlargement: the enlarging lens, softest in red
+    let paper = spread(&|recipe| {
+        recipe.print.stock = "kodak_endura_premier".into();
+    });
+    assert_close(paper[0].sigma[0], 4.358 / 6.0, 1e-3, "red through it");
+    assert!(paper[0].sigma[2] < paper[0].sigma[1]);
+
+    // Named: twice the frequency, half the blur; and it widens the
+    // print stock's own scatter instead of adding a lobe
+    let named = spread(&|recipe| recipe.transfer.lens = "86".into());
+    assert_close(named[0].sigma[1], 0.5 * scan[0].sigma[1], 1e-3, "a lens");
+
+    let alone = spread(&|recipe| recipe.print.scatter = 1.0);
+    let both = spread(&|recipe| {
+        recipe.print.scatter = 1.0;
+        recipe.transfer.lens = "43".into();
+    });
+    assert_eq!(both.len(), alone.len());
+    for (both, alone) in both.iter().zip(&alone) {
+        let expected = alone.sigma[1].hypot(scan[0].sigma[1]);
+        assert_close(both.sigma[1], expected, 1e-3, "variances add");
+    }
+
+    // A lens softens the grain with the picture
+    let rms = |lens: &str| {
+        let mut recipe =
+            Recipe::preset(&Library::Embedded, "vision3_500t_scan").unwrap();
+        recipe.film.format = "1.536".into();
+        recipe.transfer.lens = lens.into();
+        let plan =
+            Plan::new(&Library::Embedded, &recipe, &space, &space, 256, 256)
+                .unwrap();
+
+        let output = render::render(&plan, &Image::new(256, 256, [0.18; 3]));
+        let green = || output.pixels.iter().map(|p| p[1] as f64);
+        let mean = green().sum::<f64>() / 65536.0;
+        (green().map(|v| (v - mean).powi(2)).sum::<f64>() / 65536.0).sqrt()
+    };
+    let (sharp, soft) = (rms("none"), rms("auto"));
+    assert!(soft < 0.75 * sharp, "{soft} against {sharp}");
+}
+
+#[test]
+fn grain_reads_as_published_through_the_standard_aperture() {
+    // 2 µm pixels resolve the dye clouds; the mean of a 48 µm disc of
+    // them must still have the rms the datasheet gives for it
+    let (side, pixel_um) = (640, 2.0);
+    let space = RgbSpace::parse("linear-srgb").unwrap();
+
+    let mut recipe = Recipe::new(FILM, PRINT);
+    recipe.film.format = format!("{}", side as f64 * pixel_um * 1e-3);
+    let plan =
+        Plan::new(&Library::Embedded, &recipe, &space, &space, side, side)
+            .unwrap();
+
+    let flat = Image::new(side, side, [0.18; 3]);
+    let negative = render::develop(&plan, render::expose(&plan, &flat));
+    let grain = render::grain(&plan, &negative).expect("500T has grain");
+
+    // Discs of 24 µm radius, every 12 pixels
+    let radius = (24.0 / pixel_um) as isize;
+    let centres: Vec<usize> = (radius as usize..side - radius as usize)
+        .step_by(12)
+        .collect();
+    let mut sums = [0.0f64; 3];
+    for &cy in &centres {
+        for &cx in &centres {
+            let (mut total, mut count) = ([0.0f64; 3], 0.0);
+            for dy in -radius..=radius {
+                for dx in -radius..=radius {
+                    if dx * dx + dy * dy > radius * radius {
+                        continue;
+                    }
+                    let x = (cx as isize + dx) as usize;
+                    let y = (cy as isize + dy) as usize;
+                    for k in 0..3 {
+                        total[k] += grain.pixels[y * side + x][k] as f64;
+                    }
+                    count += 1.0;
+                }
+            }
+            for k in 0..3 {
+                sums[k] += (total[k] / count).powi(2);
+            }
+        }
+    }
+
+    let stock = Stock::load(&Library::Embedded, FILM).unwrap();
+    let film = Emulsion::build(&Library::Embedded, &stock).unwrap();
+    let published = grain_of(&Library::Embedded, &stock, &film)
+        .unwrap()
+        .expect("500T publishes granularity");
+
+    let amounts = negative.pixels[0];
+    for k in 0..3 {
+        let read = (sums[k] / (centres.len() * centres.len()) as f64).sqrt();
+        let sigma = published.sigma[k].eval(amounts[k] as f64, Edge::Hold);
+        assert!(
+            (read / sigma - 1.0).abs() < 0.06,
+            "record {k}: {read} read, {sigma} published"
+        );
+    }
+
+    // A pixel reads far less than Selwyn's law from that figure: the
+    // clouds are as wide as it is
+    let count = grain.pixels.len() as f64;
+    let pixel = (grain
+        .pixels
+        .iter()
+        .map(|p| (p[1] as f64).powi(2))
+        .sum::<f64>()
+        / count)
+        .sqrt();
+    let selwyn = published.sigma[1].eval(amounts[1] as f64, Edge::Hold)
+        * (std::f64::consts::PI * 24.0f64.powi(2)).sqrt()
+        / pixel_um;
+    assert!(
+        pixel < 0.5 * selwyn && pixel > 0.2 * selwyn,
+        "{pixel}, {selwyn}"
+    );
 }
 
 #[test]
 fn grain_leaves_the_mean_colour_alone_at_any_pixel_size() {
-    // Pixels of 1.5 µm carry ~30 times the rms of the published 48 µm
+    // Pixels of 1.5 µm carry 5 times the rms of the published 48 µm
     // figure; a patch of them must still average to the grainless
     // patch, through a print and through an inverted scan. Where the
     // noise reaches below black the display clips it, and the mean
@@ -348,6 +505,12 @@ fn grain_leaves_the_mean_colour_alone_at_any_pixel_size() {
             };
             let (plan, flat) = (resolve(&recipe), resolve(&grainless));
 
+            // The mean of a patch has grain of its own, by Selwyn's
+            // law: 1 % rms on a patch 0.384 mm wide, over seeds. Three
+            // times that is no shift
+            let width_mm: f64 = format.parse().unwrap();
+            let chance = (0.03 * 0.384 / width_mm).max(0.005);
+
             for colour in [[0.18; 3], [0.3, 0.12, 0.05]] {
                 let input = Image::new(side, side, colour);
                 let grainy = render::render(&plan, &input);
@@ -359,7 +522,7 @@ fn grain_leaves_the_mean_colour_alone_at_any_pixel_size() {
                     let clipped = channel().filter(|&v| v <= 0.0).count();
                     let limit = match clipped as f64 > 0.002 * count {
                         true => 0.3,
-                        false => 0.005,
+                        false => chance,
                     };
 
                     let mean = channel().sum::<f64>() / count;

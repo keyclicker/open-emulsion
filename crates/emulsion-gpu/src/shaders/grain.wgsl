@@ -1,11 +1,13 @@
-// Grain: the noise field at the rms each pixel's mean has.
+// Grain: the noise field of one population of dye clouds at the rms
+// each pixel's mean has, on top of the grain there is already.
 //
-// Mirrors `emulsion_core::render::noise_at`, and `add_grain` when
-// there is a grain already to add it to.
+// Mirrors a population's turn in `emulsion_core::render::noise_at`.
 
 struct Params {
-    /// Non-zero: add to `base`, the grain of the stages before.
+    /// Non-zero: add to `base`, the grain so far.
     accumulate: u32,
+    /// Root of the population's share of the noise power.
+    gain: f32,
 }
 
 @group(0) @binding(0) var<uniform> params: Params;
@@ -28,7 +30,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
 
-    var grain = sample_lut(at(mean, pixel)) * at(noise, pixel);
+    var grain = params.gain * sample_lut(at(mean, pixel)) * at(noise, pixel);
     if params.accumulate != 0u {
         grain = at(base, pixel) + grain;
     }

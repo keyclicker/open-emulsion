@@ -9,7 +9,8 @@ pub fn hash(v: u32) -> u32 {
     (word >> 22) ^ word
 }
 
-/// A standard normal variate for pixel `(x, y)` of `channel`.
+/// A standard normal variate for pixel `(x, y)` of `channel`: any
+/// number, each an independent field.
 ///
 /// Box–Muller on two hashed uniforms. The same integer arithmetic
 /// runs in the shader, so both sides draw the same grain.

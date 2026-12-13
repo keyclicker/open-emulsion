@@ -6,7 +6,7 @@ What open-emulsion computes, why, and how far to trust it.
 | --- | --- |
 | [1. A spectral model of the negative–positive system](01-spectral-model.md) | What is computed between scene and screen, and what each step assumes |
 | [2. Datasheets as data](02-datasheets.md) | Where the curves come from, what the sheets omit, and the rule that fills each gap |
-| [3. Sharpness, halation and grain](03-image-structure.md) | How the film's spatial behaviour follows from published MTF and granularity |
+| [3. Sharpness, halation and grain](03-image-structure.md) | How the film's spatial behaviour follows from published MTF and granularity, and what a scanner's or enlarger's lens does to it |
 | [4. The colour science of scanning a negative](04-scanning.md) | Why a scan and a print of one negative differ, and how a scan is inverted |
 | [5. Checks against numbers the model was not built from](05-validation.md) | Where it agrees with Kodak, the Academy and ISO, and where it does not |
 

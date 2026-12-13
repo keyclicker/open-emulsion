@@ -156,6 +156,23 @@ impl Image {
             .convolve_axis(&weights, radius, false)
     }
 
+    /// Separable filter with the same `taps` along x and along y, on
+    /// every channel: an odd number of them, the middle one on the
+    /// pixel. Edges repeat. The image is let go as soon as it is read.
+    pub fn filter(self, taps: &[f32]) -> Self {
+        assert!(taps.len() % 2 == 1, "a middle tap");
+        let radius = taps.len() / 2;
+        if radius == 0 && taps[0] == 1.0 {
+            return self;
+        }
+        let weights: Vec<Pixel> = taps.iter().map(|&tap| [tap; 3]).collect();
+
+        let rows = self.convolve_axis(&weights, radius, true);
+        drop(self);
+
+        rows.convolve_axis(&weights, radius, false)
+    }
+
     /// One pass of a separable filter along x or y.
     fn convolve_axis(
         &self,
