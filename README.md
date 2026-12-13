@@ -81,9 +81,11 @@ app.
 | `film.exposure`         | stops over or under a metered exposure                    |
 | `film.light`, `filter`  | scene light vs the film's balance; Wratten filters        |
 | `film.grain`, `halation`, `scatter`, `adjacency`, `interimage` | 0 = off, 1 = as measured |
+| `film.grain_size`       | width of the grain's dye clouds, 1 = as modelled          |
 | `film.antihalation`     | `none` strips the backing: halos around every light       |
 | `transfer.kind`         | `optical` printer, or `scan`                              |
 | `transfer.scanner`      | `status_m`, `apd`, `arriscan`, `scanity`, `camera:...`    |
+| `transfer.lens`         | scanner or enlarger lens: `auto`, `none`, or its MTF50    |
 | `print.stock`           | print film, paper, or `none` (invert the scan)            |
 | `print.exposure`, `balance` | printer lights: density and colour of the print       |
 | `view.light`, `flare`   | projector lamp or D50; stray light sets the black         |
@@ -100,10 +102,11 @@ Every field has a default that means "as the data says".
 3. **Development.** Published density curves, unmixed into amounts of
    each dye. Development inhibitors sharpen edges and lift saturated
    colours, at the strength the published MTF implies. Grain follows
-   the published granularity.
+   the published granularity, in dye clouds a few µm wide.
 4. **Print or scan.** The print stock's sensitivities (or a scanner's
    bands) look through the negative's dye spectra. This is where the
-   orange mask does its job.
+   orange mask does its job. The lens of the scanner or enlarger
+   softens picture and grain.
 5. **Viewing.** The print's dyes under a xenon lamp or D50, seen by
    the CIE observer.
 

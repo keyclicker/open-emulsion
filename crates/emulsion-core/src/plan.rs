@@ -21,7 +21,7 @@ use crate::recipe::{Format, Recipe};
 use crate::spectrum::{BANDS, Curve, Edge, Spectrum};
 use crate::stock::{Kind, Stock};
 use crate::structure::{
-    APERTURE_UM, Grain, Halation, Sharpness, fit_sharpness,
+    APERTURE_UM, Grain, Halation, Lens, Sharpness, fit_sharpness,
 };
 use crate::upsample::Upsampler;
 use crate::{Error, Library};
@@ -54,14 +54,27 @@ pub struct HalationPlan {
     pub strength: Pixel,
 }
 
-/// Grain as density noise.
+/// One population of dye clouds, as a filter of white noise.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CloudPlan {
+    /// What the filtered noise is multiplied by: the root of the
+    /// population's share of the noise power.
+    pub gain: f32,
+    /// Taps of the filter along one axis, an odd number, summing
+    /// to 1: the clouds as square pixels read them.
+    pub taps: Vec<f32>,
+}
+
+/// Grain as density noise: a sum of filtered white fields, one per
+/// population of dye clouds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GrainPlan {
-    /// rms of one pixel's dye amount against that amount, per record.
+    /// rms one pixel's dye amount would have with no clouds to
+    /// correlate it, against that amount, per record. The filters
+    /// bring it down to what the pixel has.
     pub sigma: Lut,
-    /// Blur of the noise field, pixels: the dye clouds, when pixels
-    /// are small enough to resolve them. 0 leaves it white.
-    pub blur: f32,
+    /// The populations of dye clouds.
+    pub clouds: Vec<CloudPlan>,
     /// Seed of the pattern.
     pub seed: u32,
 }
@@ -145,9 +158,10 @@ pub struct Plan {
     /// How the negative is seen: per channel, weights over wavelength
     /// summing to 1 (printer light × print sensitivity, or scanner).
     pub transfer: [Bands; 3],
-    /// Scatter of that light in the print stock; empty when there is
-    /// no print, or pixels are too coarse to show it.
-    pub print_scatter: Vec<Lobe>,
+    /// Spread of that light on its way: through the lens of the
+    /// scanner or enlarger, then in the print stock. Empty when there
+    /// is neither, or pixels are too coarse to show it.
+    pub transfer_spread: Vec<Lobe>,
     /// What each channel makes of the log10 transmittance it sees:
     /// a print dye amount or a scene exposure.
     pub response: Lut,
@@ -281,7 +295,10 @@ impl Planner {
             pixel_um,
             input_to_xyz,
             exposure,
-            scatter: scatter_lobes(recipe.film.scatter, sharpness, pixel_um),
+            scatter: lobes(
+                &scatter_of(recipe.film.scatter, sharpness),
+                pixel_um,
+            ),
             halation: halation_plan(recipe, &stock, pixel_um),
             develop: develop.first,
             develop_corrected: develop.corrected,
@@ -293,13 +310,15 @@ impl Planner {
             grain: grain_plan(
                 recipe.film.grain,
                 recipe.film.seed,
-                grain_of(library, &stock, &film)?,
+                grain_of(library, &stock, &film)?.map(|grain| {
+                    grain.resized(recipe.film.grain_size.max(0.0))
+                }),
                 &film,
                 pixel_um,
             ),
             negative: layers(&film),
             transfer: stage.transfer,
-            print_scatter: stage.scatter,
+            transfer_spread: stage.spread,
             response: stage.response,
             print_grain: stage.grain,
             positive: stage.positive,
@@ -425,38 +444,108 @@ pub fn sharpness_of(
     }
 }
 
-/// Scatter lobes in pixels, `amount` times as wide as fitted. Empty
-/// if nothing would be visible.
-fn scatter_lobes(
-    amount: f64,
-    sharpness: Option<[Sharpness; 3]>,
-    pixel_um: f64,
-) -> Vec<Lobe> {
-    let Some(records) = sharpness else {
+/// One Gaussian of an optical spread, on the film.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Spread {
+    /// Share of each channel's light it carries.
+    weight: Vec3,
+    /// Standard deviation per channel, µm.
+    um: Vec3,
+}
+
+/// The two Gaussians of an emulsion's scatter, `amount` times as wide
+/// as fitted. None for a stock with no MTF on record, or no amount.
+fn scatter_of(amount: f64, sharpness: Option<[Sharpness; 3]>) -> Vec<Spread> {
+    let Some(records) = sharpness.filter(|_| amount > 0.0) else {
         return Vec::new();
     };
-    if amount <= 0.0 {
-        return Vec::new();
+
+    let core = Spread {
+        weight: records.map(|r| r.core_weight),
+        um: records.map(|r| amount * r.core_um),
+    };
+    let tail = Spread {
+        weight: records.map(|r| 1.0 - r.core_weight),
+        um: records.map(|r| amount * r.tail_um),
+    };
+
+    vec![core, tail]
+}
+
+/// `spreads` of light that came through `lens`: Gaussians convolve
+/// into Gaussians, variances add. A lens with nothing behind it is
+/// one spread of its own.
+fn through(lens: Option<Lens>, spreads: Vec<Spread>) -> Vec<Spread> {
+    let Some(lens) = lens else {
+        return spreads;
+    };
+    let lens_um = lens.sigma_um();
+
+    if spreads.is_empty() {
+        return vec![Spread {
+            weight: [1.0; 3],
+            um: lens_um,
+        }];
     }
 
+    spreads
+        .into_iter()
+        .map(|spread| Spread {
+            weight: spread.weight,
+            um: std::array::from_fn(|k| spread.um[k].hypot(lens_um[k])),
+        })
+        .collect()
+}
+
+/// Spreads as blurs of an image with pixels of `pixel_um`. Empty if
+/// nothing would be visible.
+fn lobes(spreads: &[Spread], pixel_um: f64) -> Vec<Lobe> {
     let to_px = |um: f64| {
-        let px = um * amount / pixel_um;
+        let px = um / pixel_um;
         if px < MIN_SIGMA_PX { 0.0 } else { px as f32 }
     };
 
-    let core = Lobe {
-        weight: records.map(|r| r.core_weight as f32),
-        sigma: records.map(|r| to_px(r.core_um)),
-    };
-    let tail = Lobe {
-        weight: records.map(|r| 1.0 - r.core_weight as f32),
-        sigma: records.map(|r| to_px(r.tail_um)),
-    };
+    let lobes: Vec<Lobe> = spreads
+        .iter()
+        .map(|spread| Lobe {
+            weight: spread.weight.map(|w| w as f32),
+            sigma: spread.um.map(to_px),
+        })
+        .collect();
 
     let visible = |lobe: &Lobe| lobe.sigma.iter().any(|&s| s > 0.0);
-    match visible(&core) || visible(&tail) {
-        true => vec![core, tail],
+    match lobes.iter().any(visible) {
+        true => lobes,
         false => Vec::new(),
+    }
+}
+
+/// The lens of a recipe's transfer: the one it names, or the one its
+/// kind of transfer has. `positive` is the kind of the print stock,
+/// if there is a print.
+fn lens_of(
+    recipe: &Recipe,
+    scanned: bool,
+    positive: Option<Kind>,
+) -> Result<Option<Lens>, Error> {
+    match recipe.transfer.lens.as_str() {
+        "none" => Ok(None),
+
+        "auto" => Ok(match (scanned, positive) {
+            (true, _) => Some(Lens::SCANNER),
+            (false, Some(Kind::Paper)) => Some(Lens::ENLARGER),
+
+            // Print film is contact printed: no lens in between
+            (false, _) => None,
+        }),
+
+        other => match other.parse::<f64>() {
+            Ok(mtf50) if mtf50 > 0.0 => Ok(Some(Lens::new(mtf50))),
+            _ => Err(Error::Unknown {
+                kind: "lens",
+                name: other.to_owned(),
+            }),
+        },
     }
 }
 
@@ -602,9 +691,11 @@ fn grain_plan(
 ) -> Option<GrainPlan> {
     let grain = grain.filter(|_| amount > 0.0)?;
 
-    // Selwyn: σ·√area is constant, down to the size of the clouds
+    // Selwyn: σ·√area is constant, for clouds far smaller than both
+    // areas. The published σ is what its aperture reads of these
     let aperture = std::f64::consts::PI * (APERTURE_UM / 2.0).powi(2);
-    let scale = amount * (aperture / (pixel_um * pixel_um)).sqrt();
+    let read = grain.aperture_reading() * pixel_um * pixel_um;
+    let scale = amount * (aperture / read).sqrt();
 
     let top = emulsion
         .curves
@@ -615,16 +706,108 @@ fn grain_plan(
         std::array::from_fn(|k| scale * grain.sigma[k].eval(amount, Edge::Hold))
     });
 
-    let blur = grain.cloud_um / pixel_um;
+    let clouds = grain
+        .clouds
+        .iter()
+        .filter(|cloud| cloud.share > 0.0)
+        .map(|cloud| CloudPlan {
+            gain: cloud.share.sqrt() as f32,
+            taps: cloud_taps(cloud.sigma_um() / pixel_um),
+        })
+        .collect();
+
     Some(GrainPlan {
         sigma,
-        blur: if blur < 2.0 * MIN_SIGMA_PX {
-            0.0
-        } else {
-            blur as f32
-        },
+        clouds,
         seed,
     })
+}
+
+/// Taps smaller than this share of the middle one are dropped.
+const TAP_FLOOR: f64 = 1e-4;
+
+/// Taps of the filter that gives white noise the covariance of
+/// Gaussian clouds, `sigma` pixels in standard deviation, as square
+/// pixels read them.
+///
+/// A pixel averages the film over its square. Along one axis, the
+/// pixels `m` apart then share `C[m] = ∫ tri(x − m)·g(x) dx`: the
+/// clouds' own covariance, a Gaussian `g` of variance `2σ²`, weighed
+/// by the overlap of two unit boxes. The taps are the symmetric filter
+/// whose autocorrelation is `C`, the root of its spectrum. They sum
+/// to 1, as `C` does: an area of many pixels reads what it would read
+/// of white noise.
+fn cloud_taps(sigma: f64) -> Vec<f32> {
+    if sigma <= 0.0 {
+        return vec![1.0];
+    }
+    let spread = std::f64::consts::SQRT_2 * sigma;
+    let gaussian = |x: f64| {
+        (-0.5 * (x / spread).powi(2)).exp()
+            / (spread * std::f64::consts::TAU.sqrt())
+    };
+
+    // The covariance, by Simpson's rule on each side of a triangle
+    let reach = (5.0 * spread).ceil() as usize + 1;
+    let panels = 2 * (4.0 / spread).ceil().max(4.0) as usize;
+    let covariance: Vec<f64> = (0..=reach)
+        .map(|m| {
+            let m = m as f64;
+            let step = 1.0 / panels as f64;
+
+            (0..=panels)
+                .map(|i| {
+                    let t = i as f64 * step;
+                    let simpson = match i {
+                        0 => 1.0,
+                        i if i == panels => 1.0,
+                        i if i % 2 == 1 => 4.0,
+                        _ => 2.0,
+                    };
+
+                    // tri is 1 − t at a distance t, either side of m
+                    let sides = gaussian(m - t) + gaussian(m + t);
+                    simpson * (1.0 - t) * sides * step / 3.0
+                })
+                .sum()
+        })
+        .collect();
+
+    // Its spectrum, on a period long enough not to wrap
+    let period = (8 * (reach + 1)).next_power_of_two();
+    let angle = |k: usize, n: usize| {
+        std::f64::consts::TAU * ((k * n) % period) as f64 / period as f64
+    };
+    let root: Vec<f64> = (0..period)
+        .map(|k| {
+            let power = covariance[0]
+                + 2.0
+                    * (1..=reach)
+                        .map(|m| covariance[m] * angle(k, m).cos())
+                        .sum::<f64>();
+
+            power.max(0.0).sqrt()
+        })
+        .collect();
+
+    // Back to taps, one side of the symmetric filter
+    let side: Vec<f64> = (0..period / 2)
+        .map(|n| {
+            (0..period)
+                .map(|k| root[k] * angle(k, n).cos())
+                .sum::<f64>()
+                / period as f64
+        })
+        .collect();
+    let radius = side
+        .iter()
+        .rposition(|tap| tap.abs() >= TAP_FLOOR * side[0])
+        .unwrap_or(0);
+
+    let total = side[0] + 2.0 * side[1..=radius].iter().sum::<f64>();
+    (0..=2 * radius)
+        .map(|tap| (side[tap.abs_diff(radius)] / total) as f32)
+        .collect()
 }
 
 /// A stock's granularity: measured curves, a donor's curves scaled,
@@ -695,7 +878,7 @@ const NEUTRAL_STEPS: usize = 512;
 /// Everything after the negative.
 struct PositiveStage {
     transfer: [Bands; 3],
-    scatter: Vec<Lobe>,
+    spread: Vec<Lobe>,
     response: Lut,
     grain: Option<GrainPlan>,
     positive: Positive,
@@ -791,10 +974,11 @@ fn positive_stage(
             }
         };
         let to_rgb = exposure_to_rgb(library, output, observer, film)?;
+        let lens = lens_of(recipe, scanned, None)?;
 
         return Ok(PositiveStage {
             transfer: scanner.products.each_ref().map(Spectrum::to_f32),
-            scatter: Vec::new(),
+            spread: lobes(&through(lens, Vec::new()), pixel_um),
             response,
             grain: None,
             positive: Positive::Direct { to_rgb },
@@ -870,10 +1054,12 @@ fn positive_stage(
     // A contact print is the size of the negative: the print stock's
     // structure is on the same scale. Paper sheets publish none.
     let sharpness = sharpness_of(library, &print_stock)?;
+    let scatter = scatter_of(recipe.print.scatter, sharpness);
+    let lens = lens_of(recipe, scanned, Some(print_stock.meta.kind))?;
 
     Ok(PositiveStage {
         transfer: eyes.products.each_ref().map(Spectrum::to_f32),
-        scatter: scatter_lobes(recipe.print.scatter, sharpness, pixel_um),
+        spread: lobes(&through(lens, scatter), pixel_um),
         response,
         grain: grain_plan(
             recipe.print.grain,
@@ -1135,5 +1321,58 @@ impl View {
             to_rgb: matrix(&to_rgb),
             flare: (recipe.view.flare * gain) as f32,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `C[m]` of [`cloud_taps`] by brute force: a midpoint rule fine
+    /// enough for any `sigma` tested.
+    fn covariance(sigma: f64, m: usize) -> f64 {
+        let spread = std::f64::consts::SQRT_2 * sigma;
+        let steps = 200_000;
+
+        (0..steps)
+            .map(|i| {
+                let t = -1.0 + 2.0 * (i as f64 + 0.5) / steps as f64;
+                let x = m as f64 + t;
+                let gaussian = (-0.5 * (x / spread).powi(2)).exp()
+                    / (spread * std::f64::consts::TAU.sqrt());
+
+                (1.0 - t.abs()) * gaussian * 2.0 / steps as f64
+            })
+            .sum()
+    }
+
+    #[test]
+    fn cloud_taps_have_the_covariance_of_clouds_under_pixels() {
+        for sigma in [0.05, 0.15, 0.35, 0.8, 2.0, 5.0] {
+            let taps: Vec<f64> =
+                cloud_taps(sigma).iter().map(|&tap| tap as f64).collect();
+            assert!(taps.len() % 2 == 1);
+
+            // A large area reads what it would of white noise
+            let total: f64 = taps.iter().sum();
+            assert!((total - 1.0).abs() < 1e-6, "σ {sigma}: sum {total}");
+
+            // And pixels m apart share what the clouds make them share
+            for m in 0..4 {
+                let shared: f64 = taps
+                    .iter()
+                    .zip(taps.iter().skip(m))
+                    .map(|(a, b)| a * b)
+                    .sum();
+                let exact = covariance(sigma, m);
+                assert!(
+                    (shared - exact).abs() < 2e-3 * covariance(sigma, 0),
+                    "σ {sigma}, {m} apart: {shared} for {exact}"
+                );
+            }
+        }
+
+        // No clouds: white noise as it is
+        assert_eq!(cloud_taps(0.0), vec![1.0]);
     }
 }

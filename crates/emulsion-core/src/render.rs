@@ -124,8 +124,8 @@ pub fn scatter(plan: &Plan, exposure: Image) -> Image {
     image
 }
 
-/// `Σ weight ⊙ blur(image, sigma)` over the lobes of an emulsion's
-/// scatter. No lobes, no change.
+/// `Σ weight ⊙ blur(image, sigma)` over the lobes of a spread: an
+/// emulsion's scatter, a lens. No lobes, no change.
 fn spread(image: Image, lobes: &[Lobe]) -> Image {
     if lobes.is_empty() {
         return image;
@@ -189,43 +189,44 @@ pub fn develop(plan: &Plan, exposure: Image) -> Image {
 /// The negative's grain: the change in dye amount it makes at each
 /// pixel of `negative`. `None` if the film has none.
 pub fn grain(plan: &Plan, negative: &Image) -> Option<Image> {
-    plan.grain.as_ref().map(|grain| noise_at(grain, negative))
+    plan.grain
+        .as_ref()
+        .map(|grain| noise_at(grain, negative, None))
 }
 
-/// The noise field at the rms each pixel of `mean` has.
-fn noise_at(grain: &GrainPlan, mean: &Image) -> Image {
-    let mut field = Image::from_fn(mean.width, mean.height, |x, y| {
-        std::array::from_fn(|c| {
-            noise::gaussian(x as u32, y as u32, c as u32, grain.seed)
-        })
-    });
-    if grain.blur > 0.0 {
-        field = field.blur([grain.blur; 3]);
+/// The noise field at the rms each pixel of `mean` has, on top of
+/// `base`, the grain of the stages before, if there is one: the white
+/// field of each population of dye clouds through its filter.
+fn noise_at(grain: &GrainPlan, mean: &Image, base: Option<Image>) -> Image {
+    if let Some(base) = &base {
+        assert_same_size(mean, base);
     }
 
     let width = mean.width;
-    field.update(|x, y, noise| {
-        let sigma = grain.sigma.sample(mean.pixels[y * width + x]);
-        std::array::from_fn(|k| sigma[k] * noise[k])
-    });
+    let mut sum = base;
 
-    field
-}
+    for (index, cloud) in grain.clouds.iter().enumerate() {
+        // A field of its own per population and channel
+        let white = Image::from_fn(mean.width, mean.height, |x, y| {
+            std::array::from_fn(|c| {
+                let channel = (3 * index + c) as u32;
+                noise::gaussian(x as u32, y as u32, channel, grain.seed)
+            })
+        });
 
-/// Two grains on one image: `base + own`.
-fn add_grain(base: Option<Image>, own: Image) -> Image {
-    let Some(mut base) = base else {
-        return own;
-    };
-    assert_same_size(&own, &base);
+        let mut clouds = white.filter(&cloud.taps);
+        clouds.update(|x, y, noise| {
+            let sigma = grain.sigma.sample(mean.pixels[y * width + x]);
+            let below = sum
+                .as_ref()
+                .map_or([0.0; 3], |sum| sum.pixels[y * width + x]);
 
-    let width = own.width;
-    base.update(|x, y, b| {
-        let o = own.pixels[y * width + x];
-        std::array::from_fn(|k| b[k] + o[k])
-    });
+            std::array::from_fn(|k| below[k] + cloud.gain * sigma[k] * noise[k])
+        });
+        sum = Some(clouds);
+    }
 
-    base
+    sum.expect("grain is made of clouds")
 }
 
 // ---------------------------------------------------------------------
@@ -235,12 +236,12 @@ fn add_grain(base: Option<Image>, own: Image) -> Image {
 /// Dye amounts of the negative and their grain → encoded output RGB.
 pub fn print(plan: &Plan, negative: Image, grain: Option<Image>) -> Image {
     let (seen, grain) = see(plan, negative, grain);
-    let grain = grain.map(|grain| spread(grain, &plan.print_scatter));
-    let seen = spread(seen, &plan.print_scatter);
+    let grain = grain.map(|grain| spread(grain, &plan.transfer_spread));
+    let seen = spread(seen, &plan.transfer_spread);
 
     let (value, mut grain) = respond(plan, seen, grain);
     if let Some(own) = &plan.print_grain {
-        grain = Some(add_grain(grain, noise_at(own, &value)));
+        grain = Some(noise_at(own, &value, grain));
     }
 
     view(plan, value, grain.as_ref())

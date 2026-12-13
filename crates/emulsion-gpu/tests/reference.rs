@@ -171,7 +171,10 @@ fn structure(plan: &Plan) -> String {
         None => "no halation".into(),
     };
     let grain = match &plan.grain {
-        Some(g) => format!("grain blur {:.2} px", g.blur),
+        Some(g) => {
+            let reach = g.clouds.iter().map(|cloud| cloud.taps.len() / 2).max();
+            format!("grain clouds ±{} px", reach.unwrap_or(0))
+        }
         None => "no grain".into(),
     };
 
@@ -381,6 +384,42 @@ fn finest_pixels() {
 #[test]
 fn coarse_pixels() {
     compare_frame("coarse", frame::COARSE);
+}
+
+/// A lens between negative and positive, at pixels it reaches across:
+/// alone on a scan and on a paper print, per channel on paper, and
+/// widening the scatter of a print film. And no lens at all on a
+/// scan, where one pass does the whole positive.
+#[test]
+fn every_lens_path() {
+    let scan = |recipe: &mut Recipe| {
+        recipe.transfer.kind = "scan".into();
+        recipe.print.stock = "none".into();
+    };
+    let paper = |recipe: &mut Recipe| {
+        recipe.print.stock = "kodak_endura_premier".into();
+        recipe.transfer.light = "enlarger".into();
+    };
+
+    let paths: [(&str, &dyn Fn(&mut Recipe)); 4] = [
+        ("scan through its lens", &scan),
+        ("scan, no lens", &|recipe| {
+            scan(recipe);
+            recipe.transfer.lens = "none".into();
+        }),
+        ("paper through its lens", &paper),
+        ("print film through a lens", &|recipe| {
+            recipe.transfer.lens = "60".into();
+        }),
+    ];
+
+    for (name, edit) in paths {
+        let mut recipe = vision3();
+        recipe.film.format = frame::FINE.into();
+        edit(&mut recipe);
+
+        compare_all(name, &recipe);
+    }
 }
 
 /// Grain on either stock, both or neither, at pixels the print's

@@ -1,5 +1,5 @@
 // The grain's noise field: a standard normal variate per pixel and
-// channel.
+// channel, for one population of dye clouds.
 //
 // Mirrors `emulsion_core::noise`. The integer arithmetic is the same
 // (`u32` wraps here as `wrapping_*` does there), so both sides draw
@@ -14,6 +14,9 @@ const UNIT: f32 = 0x1p-24;
 struct Params {
     /// Seed of the pattern.
     seed: u32,
+    /// The noise channel of the first output channel: every
+    /// population draws three of its own.
+    first: u32,
 }
 
 @group(0) @binding(0) var<uniform> params: Params;
@@ -51,9 +54,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     let position = vec2<u32>(pixel);
     let noise = vec3(
-        gaussian(position.x, position.y, 0u, params.seed),
-        gaussian(position.x, position.y, 1u, params.seed),
-        gaussian(position.x, position.y, 2u, params.seed),
+        gaussian(position.x, position.y, params.first, params.seed),
+        gaussian(position.x, position.y, params.first + 1u, params.seed),
+        gaussian(position.x, position.y, params.first + 2u, params.seed),
     );
 
     textureStore(output, pixel, vec4(noise, 1.0));

@@ -122,6 +122,19 @@ export const GROUPS = [
         show: amount,
       },
       {
+        path: "film.grain_size",
+        label: "Grain size",
+        hint:
+          "Size of the dye clouds grain is made of: 1 as modelled, 0 for " +
+          "grain with no structure of its own. Wider clouds make softer, " +
+          "clumpier grain; a large area reads as published either way.",
+        kind: "range",
+        min: 0,
+        max: 3,
+        step: 0.05,
+        show: amount,
+      },
+      {
         path: "film.halation",
         label: "Halation",
         hint: "Halation amount: 0 off, 1 as modelled for the stock's base.",
@@ -215,6 +228,19 @@ export const GROUPS = [
           ...CAMERAS.map((camera) => `camera:${camera}:led_b3`),
         ],
         used: scanned,
+      },
+      {
+        path: "transfer.lens",
+        label: "Lens",
+        hint:
+          "The lens between negative and positive, which softens picture " +
+          "and grain alike. auto: a film scanner's for a scan, an " +
+          "enlarging lens for a print on paper, none for print film, " +
+          "which is contact printed. none: a perfect lens. Or the " +
+          "frequency on the film it passes at half contrast (MTF50) in " +
+          "cycles/mm: 43 is the film scanner.",
+        kind: "text",
+        suggestions: ["auto", "none", "30", "43", "60", "90"],
       },
       {
         path: "transfer.inversion",

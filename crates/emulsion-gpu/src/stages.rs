@@ -54,7 +54,8 @@ mod work {
     pub const PRINT_GRAINED: u64 = PRINT * 3 / 2;
 }
 
-/// The taps of one [`Image::blur`](emulsion_core::Image::blur).
+/// The taps of one [`Image::blur`](emulsion_core::Image::blur) or
+/// [`Image::filter`](emulsion_core::Image::filter).
 struct Taps {
     radius: usize,
     /// `2·radius + 1` weights per channel.
@@ -270,6 +271,31 @@ impl Session<'_> {
         Taps { radius, weights }
     }
 
+    /// `Image::filter`: both passes, or none for a single tap of 1.
+    fn filter<'s>(
+        &'s self,
+        source: GpuImage<'s>,
+        taps: &[f32],
+    ) -> GpuImage<'s> {
+        if taps == [1.0] {
+            return source;
+        }
+
+        let weights: Vec<Pixel> = taps.iter().map(|&tap| [tap; 3]).collect();
+        let taps = Taps {
+            radius: taps.len() / 2,
+            weights: self.table(&vec4s(&weights)),
+        };
+
+        let rows = self.blur_pass(&source, &taps, ALONG_X, UNITY, None);
+        self.recycle(source);
+
+        let filtered = self.blur_pass(&rows, &taps, ALONG_Y, UNITY, None);
+        self.recycle(rows);
+
+        filtered
+    }
+
     /// One pass of a blur along `direction`: `gain ⊙ Σ taps`, added
     /// to `base` if there is one.
     fn blur_pass(
@@ -385,47 +411,54 @@ impl Session<'_> {
         Some(self.noise_at(grain, negative, None))
     }
 
-    /// The noise field at the rms each pixel of `mean` has, added to
-    /// `base` if there is one.
+    /// The noise field at the rms each pixel of `mean` has, on top of
+    /// `base`, the grain of the stages before, if there is one: the
+    /// white field of each population of dye clouds through its
+    /// filter.
     fn noise_at<'s>(
         &'s self,
         grain: &GrainPlan,
         mean: &GpuImage<'s>,
         base: Option<GpuImage<'s>>,
     ) -> GpuImage<'s> {
-        let params = self.uniform(&params::Noise {
-            seed: grain.seed,
-            pad: [0; 3],
-        });
-
-        let mut field = self.like(mean);
-        self.run(&self.passes.noise, &[&params], &[], &field, work::NOISE);
-
-        if grain.blur > 0.0 {
-            field = self.blur(field, [grain.blur; 3]);
-        }
-
-        let params = self.uniform(&params::Grain {
-            accumulate: base.is_some() as u32,
-            pad: [0; 3],
-        });
         let lut = self.table(&params::lut(&grain.sigma));
+        let mut sum = base;
 
-        // The slot of an absent base still wants an image
-        let output = self.like(mean);
-        self.run(
-            &self.passes.grain,
-            &[&params, &lut],
-            &[mean, &field, base.as_ref().unwrap_or(&field)],
-            &output,
-            work::GRAIN,
-        );
+        for (index, cloud) in grain.clouds.iter().enumerate() {
+            // A field of its own per population and channel
+            let params = self.uniform(&params::Noise {
+                seed: grain.seed,
+                first: 3 * index as u32,
+                pad: [0; 2],
+            });
 
-        self.recycle(field);
-        if let Some(base) = base {
-            self.recycle(base);
+            let white = self.like(mean);
+            self.run(&self.passes.noise, &[&params], &[], &white, work::NOISE);
+            let clouds = self.filter(white, &cloud.taps);
+
+            let params = self.uniform(&params::Grain {
+                accumulate: sum.is_some() as u32,
+                gain: cloud.gain,
+                pad: [0; 2],
+            });
+
+            // The slot of an absent sum still wants an image
+            let output = self.like(mean);
+            self.run(
+                &self.passes.grain,
+                &[&params, &lut],
+                &[mean, &clouds, sum.as_ref().unwrap_or(&clouds)],
+                &output,
+                work::GRAIN,
+            );
+
+            self.recycle(clouds);
+            if let Some(previous) = sum.replace(output) {
+                self.recycle(previous);
+            }
         }
-        output
+
+        sum.expect("grain is made of clouds")
     }
 
     // -----------------------------------------------------------------
@@ -440,8 +473,9 @@ impl Session<'_> {
         negative: GpuImage<'s>,
         grain: Option<GpuImage<'s>>,
     ) -> GpuImage<'s> {
-        // Nothing spatial in the print stock: one pass does it all
-        if plan.print_scatter.is_empty() && plan.print_grain.is_none() {
+        // Nothing spatial between negative and positive: one pass
+        // does it all
+        if plan.transfer_spread.is_empty() && plan.print_grain.is_none() {
             let output = self.print_pass(
                 plan,
                 params::STAGE_ALL,
@@ -457,10 +491,10 @@ impl Session<'_> {
 
         let (mut seen, mut grain) =
             self.print_step(plan, params::STAGE_SEE, negative, grain);
-        if !plan.print_scatter.is_empty() {
+        if !plan.transfer_spread.is_empty() {
             grain = grain
-                .map(|grain| self.scatter_lobes(grain, &plan.print_scatter));
-            seen = self.scatter_lobes(seen, &plan.print_scatter);
+                .map(|grain| self.scatter_lobes(grain, &plan.transfer_spread));
+            seen = self.scatter_lobes(seen, &plan.transfer_spread);
         }
 
         let (value, mut grain) =
