@@ -42,7 +42,8 @@ cargo run -p emulsion-core --example experiments
 | `halation_profile.png`      | radial profile of the halo, by base         | `h_halation*` |
 | `grain_sigma.png`           | granularity against dye amount              | `h_grain_sigma` |
 | `grain_fields.png`          | rendered flat gray, finest and coarsest stock | `h_grain_field` |
-| `grain_selwyn.png`          | rendered noise against averaging area       | `h_grain_selwyn` |
+| `grain_selwyn.png`          | rendered noise against averaging area       | `h_grain_selwyn`, `h_grain_aperture` |
+| `grain_spectrum.png`        | noise power spectrum: model, render, scanned | `h_grain_spectrum` |
 | `edge_profile.png`          | a step edge with and without adjacency      | `h_edge`     |
 | `mtf_loop.png`              | published, fitted and rendered MTF          | `h_mtf_rendered` |
 

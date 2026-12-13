@@ -29,7 +29,7 @@ use emulsion_core::plan::{
 use emulsion_core::spectrum::{BANDS, LAMBDA_STEP, wavelength};
 use emulsion_core::stock::{Kind, Stock};
 use emulsion_core::structure::{
-    APERTURE_UM, Grain, Halation, Sharpness, fit_sharpness,
+    APERTURE_UM, Grain, Halation, Lens, Sharpness, fit_sharpness,
 };
 use emulsion_core::upsample::{self, Upsampler};
 use emulsion_core::{Curve, Edge, Library, Plan, Recipe, Spectrum, render};
@@ -2846,14 +2846,17 @@ fn aperture_area() -> f64 {
 /// A flat 18 % gray on `id` at `pixel_um` per pixel, grain on:
 /// the negative's dye amounts and the print on [`PRINT_FILM`] as
 /// sRGB code values. `print_grain` is the amount of the print
-/// stock's own grain: 0 leaves the negative's alone.
+/// stock's own grain: 0 leaves the negative's alone. `seed` picks the
+/// grain pattern.
 fn grain_field(
     bench: &Bench,
     id: &str,
     pixel_um: f64,
     print_grain: f64,
+    seed: u32,
 ) -> Option<(Image, Image)> {
     let mut recipe = Recipe::new(id, PRINT_FILM);
+    recipe.film.seed = seed;
     recipe.film.halation = 0.0;
     recipe.film.scatter = 0.0;
     recipe.film.format = format_for(FIELD, pixel_um);
@@ -2892,14 +2895,22 @@ fn grain_field(
 ///   6 µm per pixel for [`GRAIN_FIELDS`], as sRGB code values, with
 ///   the negative's grain alone.
 /// - `h_grain_rendered.csv`: rms of each record's dye amount in those
-///   renders against the published curve scaled to the pixel's area.
+///   renders against the published curve carried to the pixel's area
+///   through the dye clouds.
 /// - `h_grain_print.csv`: rms of the print (relative luminance,
 ///   visual density, 8-bit sRGB code values), without and with the
 ///   print stock's own grain.
 /// - `h_grain_selwyn.csv`: the rms of the negative after averaging
 ///   over square boxes, against Selwyn's law `σ·√area = const`
-///   anchored on the published 48 µm figure; at 6 µm per pixel (white
-///   noise) and at 1.5 µm (dye clouds resolved).
+///   anchored on the published 48 µm figure and against the model,
+///   which leaves the law where the box nears the dye clouds; at 6 µm
+///   and at 1.5 µm per pixel.
+/// - `h_grain_aperture.csv`: the law and the model against the side
+///   of a square aperture, as multiples of the published figure.
+/// - `h_grain_spectrum.csv`: the noise power spectrum `W(f) / W(0)` of
+///   the model, of each population of clouds, and as a slit scan
+///   measures it on 1.5 µm renders of the coarsest stock; and what is
+///   left of it through the film scanner's lens.
 fn grain(bench: &Bench) {
     let mut sigma = bench.csv(
         "h_grain_sigma.csv",
@@ -2936,7 +2947,21 @@ fn grain(bench: &Bench) {
         "h_grain_selwyn.csv",
         &[
             "stock", "pixel_um", "box_px", "box_um", "record", "rms", "selwyn",
-            "ratio",
+            "model", "ratio",
+        ],
+    );
+    let mut aperture =
+        bench.csv("h_grain_aperture.csv", &["side_um", "selwyn", "model"]);
+    let mut spectrum = bench.csv(
+        "h_grain_spectrum.csv",
+        &[
+            "cycles_per_mm",
+            "model",
+            "single",
+            "cluster",
+            "measured",
+            "lens",
+            "scanned",
         ],
     );
 
@@ -2989,13 +3014,18 @@ fn grain(bench: &Bench) {
 
     let display = RgbSpace::parse("srgb").expect("sRGB");
 
+    // Slit scans of fine fields, and the grain they are scans of
+    let mut scans: Vec<Vec<(f64, f64)>> = Vec::new();
+    let mut clouds: Option<Grain> = None;
+
     for id in GRAIN_FIELDS {
         let Some((_, grain)) = grain_of_stock(id) else {
             continue;
         };
 
         for pixel_um in [6.0, 1.5] {
-            let Some((negative, print)) = grain_field(bench, id, pixel_um, 0.0)
+            let Some((negative, print)) =
+                grain_field(bench, id, pixel_um, 0.0, 0)
             else {
                 continue;
             };
@@ -3007,11 +3037,11 @@ fn grain(bench: &Bench) {
                 values.iter().sum::<f64>() / values.len() as f64
             });
 
-            // Selwyn: what the published figure becomes on this area
-            let expected = |k: usize, area_um2: f64| {
-                grain.sigma[k].eval(amounts[k], Edge::Hold)
-                    * (aperture_area() / area_um2).sqrt()
-            };
+            // What the published figure becomes on a square: by
+            // Selwyn's law, and through the dye clouds
+            let published =
+                |k: usize| grain.sigma[k].eval(amounts[k], Edge::Hold);
+            let law = |side_um: f64| aperture_area().sqrt() / side_um;
 
             for box_px in [1, 2, 4, 8, 16, 32] {
                 let averaged = negative.downsample(box_px);
@@ -3019,7 +3049,7 @@ fn grain(bench: &Bench) {
 
                 for k in 0..3 {
                     let rms = deviation(&record(&averaged, k));
-                    let law = expected(k, side * side);
+                    let model = published(k) * grain.square_rms(side);
 
                     row!(
                         selwyn,
@@ -3029,10 +3059,32 @@ fn grain(bench: &Bench) {
                         side,
                         RECORDS[k],
                         rms,
-                        law,
-                        rms / law,
+                        published(k) * law(side),
+                        model,
+                        rms / model,
                     );
                 }
+            }
+
+            // The spectrum a slit scan reads, on the pixels that
+            // resolve the clouds: every stock has the same, so one
+            // stock, and a few patterns of its grain
+            if pixel_um != 6.0 && id == GRAIN_FIELDS[1] {
+                let heights: Vec3 = std::array::from_fn(|k| {
+                    published(k).powi(2) * aperture_area()
+                        / grain.aperture_reading()
+                });
+
+                scans.push(slit_spectrum(&negative, pixel_um, heights));
+                for seed in 1..SCANS {
+                    let Some((negative, _)) =
+                        grain_field(bench, id, pixel_um, 0.0, seed)
+                    else {
+                        continue;
+                    };
+                    scans.push(slit_spectrum(&negative, pixel_um, heights));
+                }
+                clouds = Some(grain.clone());
             }
 
             if pixel_um != 6.0 {
@@ -3047,13 +3099,13 @@ fn grain(bench: &Bench) {
                     RECORDS[k],
                     amounts[k],
                     deviation(&record(&negative, k)),
-                    expected(k, pixel_um * pixel_um),
+                    published(k) * grain.square_rms(pixel_um),
                 );
             }
 
             // The print, with the negative's grain alone and with its own
             let with_print_grain =
-                grain_field(bench, id, pixel_um, 1.0).map(|pair| pair.1);
+                grain_field(bench, id, pixel_um, 1.0, 0).map(|pair| pair.1);
             let prints =
                 [(0.0, Some(&print)), (1.0, with_print_grain.as_ref())];
 
@@ -3100,10 +3152,149 @@ fn grain(bench: &Bench) {
         }
     }
 
+    // ----------------------------------------------------------------
+    // From the aperture to any square
+    // ----------------------------------------------------------------
+
+    if let Some(grain) = clouds {
+        for step in 0..=120 {
+            let side = 10f64.powf(step as f64 * 0.025);
+            let law = aperture_area().sqrt() / side;
+
+            row!(aperture, side, law, grain.square_rms(side));
+        }
+
+        // ------------------------------------------------------------
+        // The spectrum
+        // ------------------------------------------------------------
+
+        let lens = Lens::SCANNER;
+        for band in 0..scans[0].len() {
+            let cycles_per_mm = scans[0][band].0;
+            let measured = scans.iter().map(|scan| scan[band].1).sum::<f64>()
+                / scans.len() as f64;
+
+            let model = grain.spectrum(cycles_per_mm);
+            let [single, cluster] = grain
+                .clouds
+                .map(|cloud| cloud.share * cloud.power(cycles_per_mm));
+            let passed = lens.mtf(1, cycles_per_mm).powi(2);
+
+            row!(
+                spectrum,
+                cycles_per_mm,
+                model,
+                single,
+                cluster,
+                measured,
+                passed,
+                model * passed,
+            );
+        }
+    }
+
     rendered.save();
     printed.save();
     field.save();
     selwyn.save();
+    aperture.save();
+    spectrum.save();
+}
+
+/// Grain patterns the measured spectrum is the mean of.
+const SCANS: u32 = 5;
+
+/// Width of a band of the measured spectrum, cycles/mm.
+const BAND: f64 = 8.0;
+
+/// The highest frequency of the measured spectrum, cycles/mm.
+const SPECTRUM_TOP: f64 = 200.0;
+
+/// The noise power spectrum of a square `field` as a slit scan
+/// measures it, relative to `heights`, the `W(0)` of each record in
+/// (dye amount · µm)²: band centre in cycles/mm, and the mean over
+/// the band's frequencies, the records and both directions.
+///
+/// A slit as long as the field and a pixel wide reads the profile
+/// along the scan; the power of its Fourier components, times the
+/// slit's length, is a section of the field's spectrum through
+/// `sinc²` of the slit's width, which is divided out.
+fn slit_spectrum(
+    field: &Image,
+    pixel_um: f64,
+    heights: Vec3,
+) -> Vec<(f64, f64)> {
+    let side = field.width;
+    let length_um = side as f64 * pixel_um;
+
+    // Profiles along x and along y, per record, about their means
+    let mut profiles: Vec<(usize, Vec<f64>)> = Vec::new();
+    for k in 0..3 {
+        for along_x in [true, false] {
+            let mut profile: Vec<f64> = (0..side)
+                .map(|i| {
+                    (0..side)
+                        .map(|j| {
+                            let (x, y) = if along_x { (i, j) } else { (j, i) };
+                            field.pixels[y * side + x][k] as f64
+                        })
+                        .sum::<f64>()
+                        / side as f64
+                })
+                .collect();
+
+            let mean = profile.iter().sum::<f64>() / side as f64;
+            profile.iter_mut().for_each(|v| *v -= mean);
+            profiles.push((k, profile));
+        }
+    }
+
+    // Component `n` is `n` cycles per field. A Hann window keeps the
+    // strong low frequencies from leaking into the weak high ones
+    let window: Vec<f64> = (0..side)
+        .map(|i| {
+            let turn = (i as f64 + 0.5) / side as f64;
+            0.5 - 0.5 * (std::f64::consts::TAU * turn).cos()
+        })
+        .collect();
+    let gain: f64 = window.iter().map(|w| w * w).sum();
+
+    let power = |profile: &[f64], n: usize| {
+        let (mut re, mut im) = (0.0, 0.0);
+        for (i, v) in profile.iter().enumerate() {
+            let angle =
+                std::f64::consts::TAU * ((n * i) % side) as f64 / side as f64;
+            re += window[i] * v * angle.cos();
+            im += window[i] * v * angle.sin();
+        }
+
+        (re * re + im * im) * pixel_um / gain
+    };
+
+    let per_band = (BAND * length_um * 1e-3).round().max(1.0) as usize;
+    let bands = (SPECTRUM_TOP / BAND) as usize;
+    (0..bands)
+        .map(|band| {
+            let components = 1 + band * per_band..=(band + 1) * per_band;
+            let frequency = |n: usize| n as f64 / (length_um * 1e-3);
+
+            let mut sum = 0.0;
+            for n in components.clone() {
+                let phase =
+                    std::f64::consts::PI * frequency(n) * pixel_um * 1e-3;
+                let slit = (phase.sin() / phase).powi(2);
+
+                for (k, profile) in &profiles {
+                    sum += power(profile, n) * length_um / (slit * heights[*k]);
+                }
+            }
+
+            let centre = 0.5
+                * (frequency(*components.start())
+                    + frequency(*components.end()));
+            (centre, sum / (per_band * profiles.len()) as f64)
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------

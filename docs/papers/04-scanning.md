@@ -166,7 +166,8 @@ matrix from Status M to APD. The model's dye spectra predict it; see
 
 ## What is not modelled
 
-- Scanner optics: flare, sensor noise, the MTF of the scanning lens.
+- Scanner flare and sensor noise. The lens is in: its MTF softens
+  picture and grain ([note 3](03-image-structure.md), section 4).
 - Frame-by-frame automatic exposure and colour correction, which is
   most of what distinguishes one lab's scans from another's.
 - ADX and Cineon files as outputs.
